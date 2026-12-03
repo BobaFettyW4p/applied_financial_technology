@@ -308,7 +308,7 @@ const real = existsSync(realPath) ? JSON.parse(readFileSync(realPath)) : null;
 test('real state.json (T11 daily_run) is valid and every tool answers on it', { skip: !real && 'no final/agent/state.json' }, () => {
   assert.doesNotThrow(() => validateState(real));
   assert.equal(real.strategy, 'binary');
-  assert.equal(real.schedule, 'monthly');
+  assert.equal(real.schedule, 'weekly');
   assert.doesNotMatch(real.note, /SYNTHETIC/);
   assert.deepEqual(real.inception, { date: '2026-01-02', capital: 1000000 });
   assert.equal(real.nav[0].date, '2026-01-02');
@@ -327,11 +327,12 @@ test('real state.json (T11 daily_run) is valid and every tool answers on it', { 
   const sig = getSignal(real);
   assert.equal(sig.signal_date, real.signal.date);
   const dec = decideAllocation(real);
-  assert.equal(dec.schedule, 'monthly');
+  assert.equal(dec.schedule, 'weekly');
   assert.equal(dec.target_w_market, real.signal.w_target);
-  assert.ok(dec.next_signal_date > real.signal.date && isTradingDay(dec.next_signal_date));
+  // Weekly: when the latest signal was a Wednesday, it is also the next signal day.
+  assert.ok(dec.next_signal_date >= real.signal.date && isTradingDay(dec.next_signal_date));
   assert.ok(dec.trade_date_for_that_signal > dec.next_signal_date);
-  // A date inside a month with no file answers with the latest earlier signal.
+  // A date in a week with no file answers with the latest earlier signal.
   const mid = decideAllocation(real, { date: '2026-03-15' });
   assert.ok(mid.signal_date <= '2026-03-15');
   assert.equal(getCurrentAllocation(real).w_market, real.w_market);

@@ -1,0 +1,63 @@
+name: final
+
+on:
+  pull_request:
+    paths: ["final/**", ".github/workflows/final.yml", "pyproject.toml", "uv.lock"]
+  push:
+    branches: [main]
+    paths: ["final/**", ".github/workflows/final.yml", "pyproject.toml", "uv.lock"]
+
+concurrency:
+  group: final-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+jobs:
+  test-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - run: uv run --with pytest pytest -q final/tests/
+
+  test-agent:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: final/agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: final/agent/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  deploy:
+    if: github.event_name == 'push'
+    needs: [test-python, test-agent]
+    runs-on: ubuntu-latest
+    environment: production   # add required reviewers in repo settings for a manual gate
+    defaults:
+      run:
+        working-directory: final/agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: final/agent/package-lock.json
+      - run: npm ci
+      # The bucket name must match wrangler.jsonc. Create it on the first deploy only.
+      - run: npx wrangler r2 bucket info noise-portfolio-data || npx wrangler r2 bucket create noise-portfolio-data
+      - run: npm run data:remote
+      - run: npm run deploy

@@ -11,8 +11,8 @@
   "splice": {
     "authors_through": "2025-12-31",
     "ours_from": "2026-01-02",
-    "offset_bp": 0.28,
-    "offset_note": "Added to our FedInvest noise before splicing (ours + offset_bp). Measured in T6 (reports/t6_verification.md): median calm-period difference ours - authors = -0.28 bp over 228 overlapping dates 2008-2025, so +0.28 here. Set by hand; daily_run reports the overlap but never sets this itself."
+    "offset_bp": 0.23,
+    "offset_note": "Added to our FedInvest noise before splicing (ours + offset_bp). Measured in T6 (reports/t6_verification.md): median calm-period difference ours - authors = -0.23 bp over 1,087 overlapping dates 2008-2025, so +0.23 here. Set by hand; daily_run reports the overlap but never sets this itself."
   },
   "noise_sources": {
     "t5_csv": "final/data/processed/noise_fedinvest.csv",

@@ -1,5 +1,5 @@
 {
- "note": "Real output of final/agent/daily_run.py (T11), not a stub. Weekly schedule. Weeks with a FedInvest file (a real signal): 2026-08-26, 2026-09-02, 2026-09-09, 2026-09-16, 2026-09-23, 2026-09-30, 2026-10-07, 2026-10-14, 2026-10-21, 2026-10-28, 2026-11-04, 2026-11-18. Weeks with no file (no rebalance, weight held): 2026-01-07, 2026-01-14, 2026-01-21, 2026-01-28, 2026-02-04, 2026-02-11, 2026-02-18, 2026-02-25, 2026-03-04, 2026-03-11, 2026-03-18, 2026-03-25, 2026-04-01, 2026-04-08, 2026-04-15, 2026-04-22, 2026-04-29, 2026-05-06, 2026-05-13, 2026-05-20, 2026-05-27, 2026-06-03, 2026-06-10, 2026-06-17, 2026-06-24, 2026-07-01, 2026-07-08, 2026-07-15, 2026-07-22, 2026-07-29, 2026-08-05, 2026-08-12, 2026-08-19, 2026-11-11, 2026-11-25. The weight held from inception until the first 2026 signal comes from the authors' 2025-12-31 noise. Splice offset 0.28 bp (overlap 228 days). Results will be restated if missing weeks' files are added.",
+ "note": "Real output of final/agent/daily_run.py (T11), not a stub. Weekly schedule. Weeks with a FedInvest file (a real signal): 2026-01-07, 2026-01-14, 2026-01-21, 2026-01-28, 2026-02-04, 2026-02-11, 2026-02-18, 2026-02-25, 2026-03-04, 2026-03-11, 2026-03-18, 2026-03-25, 2026-04-01, 2026-04-08, 2026-04-15, 2026-04-22, 2026-04-29, 2026-05-06, 2026-05-13, 2026-05-20, 2026-05-27, 2026-06-03, 2026-06-10, 2026-06-17, 2026-06-24, 2026-07-01, 2026-07-08, 2026-07-15, 2026-07-22, 2026-07-29, 2026-08-05, 2026-08-12, 2026-08-19, 2026-08-26, 2026-09-02, 2026-09-09, 2026-09-16, 2026-09-23, 2026-09-30, 2026-10-07, 2026-10-14, 2026-10-21, 2026-10-28, 2026-11-04, 2026-11-18, 2026-11-25. Weeks with no file (no rebalance, weight held): 2026-11-11. The weight held from inception until the first 2026 signal comes from the authors' 2025-12-31 noise. Splice offset 0.23 bp (overlap 1087 days). Results will be restated if missing weeks' files are added.",
  "as_of": "2026-12-02",
  "data_date": "2026-12-02",
  "strategy": "binary",
@@ -19,232 +19,331 @@
   "capital": 1000000
  },
  "w_market": 1.0,
- "last_rebalance": "2026-11-19",
+ "last_rebalance": "2026-11-27",
  "signal": {
-  "date": "2026-11-18",
-  "noise_bp": 1.2129,
-  "z": -1.0203,
+  "date": "2026-11-25",
+  "noise_bp": 1.137,
+  "z": -0.521,
   "threshold": 2.0,
   "w_target": 1.0,
-  "trade_date": "2026-11-19",
+  "trade_date": "2026-11-27",
   "source": "final/data/processed/noise_fedinvest.csv"
  },
  "performance": {
-  "portfolio_return": 0.084491,
+  "portfolio_return": 0.067089,
   "market_return": 0.084491,
   "rf_return": 0.032202
  },
  "data_coverage": {
   "schedule": "weekly",
   "weeks": 47,
-  "weeks_with_file": 12,
-  "weeks_missing": 35,
+  "weeks_with_file": 46,
+  "weeks_missing": 1,
   "weeks_open": 0,
   "weekly": [
    {
     "week": "2026-01-07",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-01-07",
+    "noise_bp": 1.1159,
+    "z": -1.8716,
+    "trade_date": "2026-01-08",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-01-14",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-01-14",
+    "noise_bp": 1.0267,
+    "z": -2.1324,
+    "trade_date": "2026-01-15",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-01-21",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-01-21",
+    "noise_bp": 1.2086,
+    "z": -1.3028,
+    "trade_date": "2026-01-22",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-01-28",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-01-28",
+    "noise_bp": 1.0806,
+    "z": -1.746,
+    "trade_date": "2026-01-29",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-02-04",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-02-04",
+    "noise_bp": 1.0996,
+    "z": -1.5888,
+    "trade_date": "2026-02-05",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-02-11",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-02-11",
+    "noise_bp": 1.1829,
+    "z": -1.2071,
+    "trade_date": "2026-02-12",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-02-18",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-02-18",
+    "noise_bp": 1.2984,
+    "z": -0.7204,
+    "trade_date": "2026-02-19",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-02-25",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-02-25",
+    "noise_bp": 1.3423,
+    "z": -0.5193,
+    "trade_date": "2026-02-26",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-03-04",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-03-04",
+    "noise_bp": 1.3435,
+    "z": -0.4903,
+    "trade_date": "2026-03-05",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-03-11",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-03-11",
+    "noise_bp": 1.5289,
+    "z": 0.2674,
+    "trade_date": "2026-03-12",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-03-18",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-03-18",
+    "noise_bp": 1.6648,
+    "z": 0.821,
+    "trade_date": "2026-03-19",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-03-25",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-03-25",
+    "noise_bp": 2.0413,
+    "z": 2.2074,
+    "trade_date": "2026-03-26",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-04-01",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-04-01",
+    "noise_bp": 1.7995,
+    "z": 1.2384,
+    "trade_date": "2026-04-02",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-04-08",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-04-08",
+    "noise_bp": 1.5449,
+    "z": 0.2789,
+    "trade_date": "2026-04-09",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-04-15",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-04-15",
+    "noise_bp": 1.3126,
+    "z": -0.5839,
+    "trade_date": "2026-04-16",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-04-22",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-04-22",
+    "noise_bp": 1.432,
+    "z": -0.1025,
+    "trade_date": "2026-04-23",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-04-29",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-04-29",
+    "noise_bp": 1.3929,
+    "z": -0.2177,
+    "trade_date": "2026-04-30",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-05-06",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-05-06",
+    "noise_bp": 1.155,
+    "z": -1.1577,
+    "trade_date": "2026-05-07",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-05-13",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-05-13",
+    "noise_bp": 1.278,
+    "z": -0.6177,
+    "trade_date": "2026-05-14",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-05-20",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-05-20",
+    "noise_bp": 1.1091,
+    "z": -1.2775,
+    "trade_date": "2026-05-21",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-05-27",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-05-27",
+    "noise_bp": 1.0968,
+    "z": -1.2779,
+    "trade_date": "2026-05-28",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-06-03",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-06-03",
+    "noise_bp": 1.18,
+    "z": -0.8957,
+    "trade_date": "2026-06-04",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-06-10",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-06-10",
+    "noise_bp": 1.2041,
+    "z": -0.7636,
+    "trade_date": "2026-06-11",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-06-17",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-06-17",
+    "noise_bp": 1.0378,
+    "z": -1.4267,
+    "trade_date": "2026-06-18",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-06-24",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-06-24",
+    "noise_bp": 1.1572,
+    "z": -0.8782,
+    "trade_date": "2026-06-25",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-07-01",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-07-01",
+    "noise_bp": 1.1793,
+    "z": -0.7497,
+    "trade_date": "2026-07-02",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-07-08",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-07-08",
+    "noise_bp": 1.2314,
+    "z": -0.4872,
+    "trade_date": "2026-07-09",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-07-15",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-07-15",
+    "noise_bp": 1.1462,
+    "z": -0.8493,
+    "trade_date": "2026-07-16",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-07-22",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-07-22",
+    "noise_bp": 1.0993,
+    "z": -1.0271,
+    "trade_date": "2026-07-23",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-07-29",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-07-29",
+    "noise_bp": 1.0334,
+    "z": -1.274,
+    "trade_date": "2026-07-30",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-08-05",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-08-05",
+    "noise_bp": 1.1917,
+    "z": -0.544,
+    "trade_date": "2026-08-06",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-08-12",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-08-12",
+    "noise_bp": 1.1481,
+    "z": -0.7097,
+    "trade_date": "2026-08-13",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-08-19",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-08-19",
+    "noise_bp": 1.0678,
+    "z": -1.0355,
+    "trade_date": "2026-08-20",
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-08-26",
     "status": "file",
     "signal_date": "2026-08-26",
-    "noise_bp": 1.1209,
-    "z": -1.8517,
+    "noise_bp": 1.0709,
+    "z": -0.9829,
     "trade_date": "2026-08-27",
     "source": "final/data/processed/noise_fedinvest.csv"
    },
@@ -252,8 +351,8 @@
     "week": "2026-09-02",
     "status": "file",
     "signal_date": "2026-09-02",
-    "noise_bp": 1.0644,
-    "z": -1.9896,
+    "noise_bp": 1.0144,
+    "z": -1.1936,
     "trade_date": "2026-09-03",
     "source": "final/data/processed/noise_fedinvest.csv"
    },
@@ -261,8 +360,8 @@
     "week": "2026-09-09",
     "status": "file",
     "signal_date": "2026-09-09",
-    "noise_bp": 1.0766,
-    "z": -1.8327,
+    "noise_bp": 1.0266,
+    "z": -1.1057,
     "trade_date": "2026-09-10",
     "source": "final/data/processed/noise_fedinvest.csv"
    },
@@ -270,8 +369,8 @@
     "week": "2026-09-16",
     "status": "file",
     "signal_date": "2026-09-16",
-    "noise_bp": 1.346,
-    "z": -0.6861,
+    "noise_bp": 1.296,
+    "z": 0.1712,
     "trade_date": "2026-09-17",
     "source": "final/data/processed/noise_fedinvest.csv"
    },
@@ -279,8 +378,8 @@
     "week": "2026-09-23",
     "status": "file",
     "signal_date": "2026-09-23",
-    "noise_bp": 1.2741,
-    "z": -0.9499,
+    "noise_bp": 1.2241,
+    "z": -0.1418,
     "trade_date": "2026-09-24",
     "source": "final/data/processed/noise_fedinvest.csv"
    },
@@ -288,8 +387,8 @@
     "week": "2026-09-30",
     "status": "file",
     "signal_date": "2026-09-30",
-    "noise_bp": 1.3883,
-    "z": -0.4538,
+    "noise_bp": 1.3383,
+    "z": 0.4033,
     "trade_date": "2026-10-01",
     "source": "final/data/processed/noise_fedinvest.csv"
    },
@@ -297,8 +396,8 @@
     "week": "2026-10-07",
     "status": "file",
     "signal_date": "2026-10-07",
-    "noise_bp": 1.265,
-    "z": -0.9313,
+    "noise_bp": 1.215,
+    "z": -0.1736,
     "trade_date": "2026-10-08",
     "source": "final/data/processed/noise_fedinvest.csv"
    },
@@ -306,8 +405,8 @@
     "week": "2026-10-14",
     "status": "file",
     "signal_date": "2026-10-14",
-    "noise_bp": 1.3773,
-    "z": -0.4404,
+    "noise_bp": 1.3273,
+    "z": 0.3859,
     "trade_date": "2026-10-15",
     "source": "final/data/processed/noise_fedinvest.csv"
    },
@@ -315,8 +414,8 @@
     "week": "2026-10-21",
     "status": "file",
     "signal_date": "2026-10-21",
-    "noise_bp": 1.3355,
-    "z": -0.5895,
+    "noise_bp": 1.2855,
+    "z": 0.1844,
     "trade_date": "2026-10-22",
     "source": "final/data/processed/noise_fedinvest.csv"
    },
@@ -324,8 +423,8 @@
     "week": "2026-10-28",
     "status": "file",
     "signal_date": "2026-10-28",
-    "noise_bp": 1.297,
-    "z": -0.723,
+    "noise_bp": 1.247,
+    "z": 0.0031,
     "trade_date": "2026-10-29",
     "source": "final/data/processed/noise_fedinvest.csv"
    },
@@ -333,8 +432,8 @@
     "week": "2026-11-04",
     "status": "file",
     "signal_date": "2026-11-04",
-    "noise_bp": 1.3805,
-    "z": -0.3494,
+    "noise_bp": 1.3305,
+    "z": 0.4108,
     "trade_date": "2026-11-05",
     "source": "final/data/processed/noise_fedinvest.csv"
    },
@@ -348,33 +447,37 @@
     "week": "2026-11-18",
     "status": "file",
     "signal_date": "2026-11-18",
-    "noise_bp": 1.2129,
-    "z": -1.0203,
+    "noise_bp": 1.1629,
+    "z": -0.4004,
     "trade_date": "2026-11-19",
     "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "week": "2026-11-25",
-    "status": "missing",
-    "signal_date": null,
-    "note": "no FedInvest file: no rebalance, previous weight held"
+    "status": "file",
+    "signal_date": "2026-11-25",
+    "noise_bp": 1.137,
+    "z": -0.521,
+    "trade_date": "2026-11-27",
+    "source": "final/data/processed/noise_fedinvest.csv"
    }
   ],
-  "daily_files_in_live_period": 70,
+  "daily_files_in_live_period": 105,
   "noise_sources": [
    "assignment_5/data/raw/history/",
-   "final/data/processed/noise_fedinvest.csv"
+   "final/data/processed/noise_fedinvest.csv",
+   "final/data/raw/fedinvest/"
   ],
   "splice": {
    "authors_through": "2025-12-31",
    "ours_from": "2026-01-02",
-   "offset_bp": 0.28,
-   "overlap_days": 228,
-   "first": "2008-09-30",
+   "offset_bp": 0.23,
+   "overlap_days": 1087,
+   "first": "2008-09-03",
    "last": "2025-12-31",
-   "mean_diff_bp": -0.3041,
-   "median_diff_bp": -0.2884,
-   "corr": 0.992
+   "mean_diff_bp": -0.29,
+   "median_diff_bp": -0.2488,
+   "corr": 0.9912
   }
  },
  "nav": [
@@ -722,1050 +825,1063 @@
   },
   {
    "date": "2026-03-26",
-   "portfolio": 944625.46,
+   "portfolio": 944153.15,
    "market": 944625.46,
    "rf": 1007628.38
   },
   {
    "date": "2026-03-27",
-   "portfolio": 928283.44,
+   "portfolio": 944247.56,
    "market": 928283.44,
    "rf": 1007729.14
   },
   {
    "date": "2026-03-30",
-   "portfolio": 924291.82,
+   "portfolio": 944341.99,
    "market": 924291.82,
    "rf": 1007829.91
   },
   {
    "date": "2026-03-31",
-   "portfolio": 951928.15,
+   "portfolio": 944436.42,
    "market": 951928.15,
    "rf": 1007930.7
   },
   {
    "date": "2026-04-01",
-   "portfolio": 958591.64,
+   "portfolio": 944530.87,
    "market": 958591.64,
    "rf": 1008031.49
   },
   {
    "date": "2026-04-02",
-   "portfolio": 959550.24,
+   "portfolio": 944153.01,
    "market": 959550.24,
    "rf": 1008132.29
   },
   {
    "date": "2026-04-06",
-   "portfolio": 963772.26,
+   "portfolio": 948307.28,
    "market": 963772.26,
    "rf": 1008233.11
   },
   {
    "date": "2026-04-07",
-   "portfolio": 964157.77,
+   "portfolio": 948686.6,
    "market": 964157.77,
    "rf": 1008333.93
   },
   {
    "date": "2026-04-08",
-   "portfolio": 988068.88,
+   "portfolio": 972214.03,
    "market": 988068.88,
    "rf": 1008434.76
   },
   {
    "date": "2026-04-09",
-   "portfolio": 993404.45,
+   "portfolio": 977463.99,
    "market": 993404.45,
    "rf": 1008535.61
   },
   {
    "date": "2026-04-10",
-   "portfolio": 991715.66,
+   "portfolio": 975802.3,
    "market": 991715.66,
    "rf": 1008636.46
   },
   {
    "date": "2026-04-13",
-   "portfolio": 1002624.53,
+   "portfolio": 986536.12,
    "market": 1002624.53,
    "rf": 1008737.32
   },
   {
    "date": "2026-04-14",
-   "portfolio": 1014656.03,
+   "portfolio": 998374.56,
    "market": 1014656.03,
    "rf": 1008838.2
   },
   {
    "date": "2026-04-15",
-   "portfolio": 1023077.67,
+   "portfolio": 1006661.06,
    "market": 1023077.67,
    "rf": 1008939.08
   },
   {
    "date": "2026-04-16",
-   "portfolio": 1025839.98,
+   "portfolio": 1009379.05,
    "market": 1025839.98,
    "rf": 1009039.98
   },
   {
    "date": "2026-04-17",
-   "portfolio": 1038970.74,
+   "portfolio": 1022299.1,
    "market": 1038970.74,
    "rf": 1009140.88
   },
   {
    "date": "2026-04-20",
-   "portfolio": 1037516.18,
+   "portfolio": 1020867.88,
    "market": 1037516.18,
    "rf": 1009241.79
   },
   {
    "date": "2026-04-21",
-   "portfolio": 1030979.82,
+   "portfolio": 1014436.42,
    "market": 1030979.82,
    "rf": 1009342.72
   },
   {
    "date": "2026-04-22",
-   "portfolio": 1040877.23,
+   "portfolio": 1024175.0,
    "market": 1040877.23,
    "rf": 1009443.65
   },
   {
    "date": "2026-04-23",
-   "portfolio": 1035256.49,
+   "portfolio": 1018644.46,
    "market": 1035256.49,
    "rf": 1009544.6
   },
   {
    "date": "2026-04-24",
-   "portfolio": 1042606.82,
+   "portfolio": 1025876.84,
    "market": 1042606.82,
    "rf": 1009645.55
   },
   {
    "date": "2026-04-27",
-   "portfolio": 1043753.68,
+   "portfolio": 1027005.3,
    "market": 1043753.68,
    "rf": 1009746.52
   },
   {
    "date": "2026-04-28",
-   "portfolio": 1037908.66,
+   "portfolio": 1021254.07,
    "market": 1037908.66,
    "rf": 1009847.49
   },
   {
    "date": "2026-04-29",
-   "portfolio": 1036663.17,
+   "portfolio": 1020028.57,
    "market": 1036663.17,
    "rf": 1009948.48
   },
   {
    "date": "2026-04-30",
-   "portfolio": 1048481.13,
+   "portfolio": 1031656.89,
    "market": 1048481.13,
    "rf": 1010049.47
   },
   {
    "date": "2026-05-01",
-   "portfolio": 1051941.12,
+   "portfolio": 1035061.36,
    "market": 1051941.12,
    "rf": 1010251.48
   },
   {
    "date": "2026-05-04",
-   "portfolio": 1047943.74,
+   "portfolio": 1031128.13,
    "market": 1047943.74,
    "rf": 1010453.53
   },
   {
    "date": "2026-05-05",
-   "portfolio": 1056851.27,
+   "portfolio": 1039892.71,
    "market": 1056851.27,
    "rf": 1010655.62
   },
   {
    "date": "2026-05-06",
-   "portfolio": 1071752.87,
+   "portfolio": 1054555.2,
    "market": 1071752.87,
    "rf": 1010857.75
   },
   {
    "date": "2026-05-07",
-   "portfolio": 1067680.21,
+   "portfolio": 1050547.89,
    "market": 1067680.21,
    "rf": 1011059.92
   },
   {
    "date": "2026-05-08",
-   "portfolio": 1076008.11,
+   "portfolio": 1058742.17,
    "market": 1076008.11,
    "rf": 1011262.14
   },
   {
    "date": "2026-05-11",
-   "portfolio": 1077084.12,
+   "portfolio": 1059800.91,
    "market": 1077084.12,
    "rf": 1011464.39
   },
   {
    "date": "2026-05-12",
-   "portfolio": 1074929.95,
+   "portfolio": 1057681.31,
    "market": 1074929.95,
    "rf": 1011666.68
   },
   {
    "date": "2026-05-13",
-   "portfolio": 1081594.52,
+   "portfolio": 1064238.93,
    "market": 1081594.52,
    "rf": 1011869.01
   },
   {
    "date": "2026-05-14",
-   "portfolio": 1090030.96,
+   "portfolio": 1072539.99,
    "market": 1090030.96,
    "rf": 1012071.39
   },
   {
    "date": "2026-05-15",
-   "portfolio": 1075860.55,
+   "portfolio": 1058596.97,
    "market": 1075860.55,
    "rf": 1012273.8
   },
   {
    "date": "2026-05-18",
-   "portfolio": 1074999.86,
+   "portfolio": 1057750.1,
    "market": 1074999.86,
    "rf": 1012476.26
   },
   {
    "date": "2026-05-19",
-   "portfolio": 1067582.37,
+   "portfolio": 1050451.62,
    "market": 1067582.37,
    "rf": 1012678.75
   },
   {
    "date": "2026-05-20",
-   "portfolio": 1080286.6,
+   "portfolio": 1062951.99,
    "market": 1080286.6,
    "rf": 1012881.29
   },
   {
    "date": "2026-05-21",
-   "portfolio": 1081799.0,
+   "portfolio": 1064440.13,
    "market": 1081799.0,
    "rf": 1013083.86
   },
   {
    "date": "2026-05-22",
-   "portfolio": 1086775.27,
+   "portfolio": 1069336.55,
    "market": 1086775.27,
    "rf": 1013286.48
   },
   {
    "date": "2026-05-26",
-   "portfolio": 1094056.67,
+   "portfolio": 1076501.11,
    "market": 1094056.67,
    "rf": 1013489.14
   },
   {
    "date": "2026-05-27",
-   "portfolio": 1094494.29,
+   "portfolio": 1076931.71,
    "market": 1094494.29,
    "rf": 1013691.84
   },
   {
    "date": "2026-05-28",
-   "portfolio": 1102046.3,
+   "portfolio": 1084362.54,
    "market": 1102046.3,
    "rf": 1013894.57
   },
   {
    "date": "2026-05-29",
-   "portfolio": 1104360.6,
+   "portfolio": 1086639.7,
    "market": 1104360.6,
    "rf": 1014097.35
   },
   {
    "date": "2026-06-01",
-   "portfolio": 1107342.37,
+   "portfolio": 1089573.62,
    "market": 1107342.37,
    "rf": 1014198.76
   },
   {
    "date": "2026-06-02",
-   "portfolio": 1109335.59,
+   "portfolio": 1091534.86,
    "market": 1109335.59,
    "rf": 1014300.18
   },
   {
    "date": "2026-06-03",
-   "portfolio": 1100017.17,
+   "portfolio": 1082365.96,
    "market": 1100017.17,
    "rf": 1014401.61
   },
   {
    "date": "2026-06-04",
-   "portfolio": 1105627.26,
+   "portfolio": 1087886.03,
    "market": 1105627.26,
    "rf": 1014503.05
   },
   {
    "date": "2026-06-05",
-   "portfolio": 1075333.07,
+   "portfolio": 1058077.95,
    "market": 1075333.07,
    "rf": 1014604.5
   },
   {
    "date": "2026-06-08",
-   "portfolio": 1079311.8,
+   "portfolio": 1061992.84,
    "market": 1079311.8,
    "rf": 1014705.96
   },
   {
    "date": "2026-06-09",
-   "portfolio": 1076397.66,
+   "portfolio": 1059125.46,
    "market": 1076397.66,
    "rf": 1014807.43
   },
   {
    "date": "2026-06-10",
-   "portfolio": 1059175.3,
+   "portfolio": 1042179.45,
    "market": 1059175.3,
    "rf": 1014908.92
   },
   {
    "date": "2026-06-11",
-   "portfolio": 1078452.29,
+   "portfolio": 1061147.12,
    "market": 1078452.29,
    "rf": 1015010.41
   },
   {
    "date": "2026-06-12",
-   "portfolio": 1083305.32,
+   "portfolio": 1065922.28,
    "market": 1083305.32,
    "rf": 1015111.91
   },
   {
    "date": "2026-06-15",
-   "portfolio": 1100746.54,
+   "portfolio": 1083083.63,
    "market": 1100746.54,
    "rf": 1015213.42
   },
   {
    "date": "2026-06-16",
-   "portfolio": 1094031.98,
+   "portfolio": 1076476.82,
    "market": 1094031.98,
    "rf": 1015314.94
   },
   {
    "date": "2026-06-17",
-   "portfolio": 1080903.6,
+   "portfolio": 1063559.1,
    "market": 1080903.6,
    "rf": 1015416.47
   },
   {
    "date": "2026-06-18",
-   "portfolio": 1093009.72,
+   "portfolio": 1075470.96,
    "market": 1093009.72,
    "rf": 1015518.01
   },
   {
    "date": "2026-06-22",
-   "portfolio": 1088200.48,
+   "portfolio": 1070738.89,
    "market": 1088200.48,
    "rf": 1015619.56
   },
   {
    "date": "2026-06-23",
-   "portfolio": 1074053.87,
+   "portfolio": 1056819.28,
    "market": 1074053.87,
    "rf": 1015721.13
   },
   {
    "date": "2026-06-24",
-   "portfolio": 1073409.44,
+   "portfolio": 1056185.19,
    "market": 1073409.44,
    "rf": 1015822.7
   },
   {
    "date": "2026-06-25",
-   "portfolio": 1072121.35,
+   "portfolio": 1054917.77,
    "market": 1072121.35,
    "rf": 1015924.28
   },
   {
    "date": "2026-06-26",
-   "portfolio": 1073836.74,
+   "portfolio": 1056605.64,
    "market": 1073836.74,
    "rf": 1016025.87
   },
   {
    "date": "2026-06-29",
-   "portfolio": 1086830.17,
+   "portfolio": 1069390.57,
    "market": 1086830.17,
    "rf": 1016127.48
   },
   {
    "date": "2026-06-30",
-   "portfolio": 1094872.71,
+   "portfolio": 1077304.06,
    "market": 1094872.71,
    "rf": 1016229.09
   },
   {
    "date": "2026-07-01",
-   "portfolio": 1093120.91,
+   "portfolio": 1075580.37,
    "market": 1093120.91,
    "rf": 1016432.33
   },
   {
    "date": "2026-07-02",
-   "portfolio": 1092902.29,
+   "portfolio": 1075365.25,
    "market": 1092902.29,
    "rf": 1016635.62
   },
   {
    "date": "2026-07-06",
-   "portfolio": 1101426.93,
+   "portfolio": 1083753.1,
    "market": 1101426.93,
    "rf": 1016838.95
   },
   {
    "date": "2026-07-07",
-   "portfolio": 1096029.94,
+   "portfolio": 1078442.71,
    "market": 1096029.94,
    "rf": 1017042.32
   },
   {
    "date": "2026-07-08",
-   "portfolio": 1092084.23,
+   "portfolio": 1074560.32,
    "market": 1092084.23,
    "rf": 1017245.72
   },
   {
    "date": "2026-07-09",
-   "portfolio": 1101585.36,
+   "portfolio": 1083908.99,
    "market": 1101585.36,
    "rf": 1017449.17
   },
   {
    "date": "2026-07-10",
-   "portfolio": 1104890.12,
+   "portfolio": 1087160.72,
    "market": 1104890.12,
    "rf": 1017652.66
   },
   {
    "date": "2026-07-13",
-   "portfolio": 1096492.95,
+   "portfolio": 1078898.3,
    "market": 1096492.95,
    "rf": 1017856.19
   },
   {
    "date": "2026-07-14",
-   "portfolio": 1100769.27,
+   "portfolio": 1083106.0,
    "market": 1100769.27,
    "rf": 1018059.77
   },
   {
    "date": "2026-07-15",
-   "portfolio": 1105612.66,
+   "portfolio": 1087871.67,
    "market": 1105612.66,
    "rf": 1018263.38
   },
   {
    "date": "2026-07-16",
-   "portfolio": 1100084.6,
+   "portfolio": 1082432.31,
    "market": 1100084.6,
    "rf": 1018467.03
   },
   {
    "date": "2026-07-17",
-   "portfolio": 1088973.74,
+   "portfolio": 1071499.74,
    "market": 1088973.74,
    "rf": 1018670.72
   },
   {
    "date": "2026-07-20",
-   "portfolio": 1086033.51,
+   "portfolio": 1068606.69,
    "market": 1086033.51,
    "rf": 1018874.46
   },
   {
    "date": "2026-07-21",
-   "portfolio": 1095699.21,
+   "portfolio": 1078117.29,
    "market": 1095699.21,
    "rf": 1019078.23
   },
   {
    "date": "2026-07-22",
-   "portfolio": 1093946.09,
+   "portfolio": 1076392.31,
    "market": 1093946.09,
    "rf": 1019282.05
   },
   {
    "date": "2026-07-23",
-   "portfolio": 1079177.82,
+   "portfolio": 1061861.01,
    "market": 1079177.82,
    "rf": 1019485.9
   },
   {
    "date": "2026-07-24",
-   "portfolio": 1079285.74,
+   "portfolio": 1061967.2,
    "market": 1079285.74,
    "rf": 1019689.8
   },
   {
    "date": "2026-07-27",
-   "portfolio": 1081120.52,
+   "portfolio": 1063772.54,
    "market": 1081120.52,
    "rf": 1019893.74
   },
   {
    "date": "2026-07-28",
-   "portfolio": 1084255.77,
+   "portfolio": 1066857.48,
    "market": 1084255.77,
    "rf": 1020097.72
   },
   {
    "date": "2026-07-29",
-   "portfolio": 1067991.94,
+   "portfolio": 1050854.62,
    "market": 1067991.94,
    "rf": 1020301.74
   },
   {
    "date": "2026-07-30",
-   "portfolio": 1085293.41,
+   "portfolio": 1067878.46,
    "market": 1085293.41,
    "rf": 1020505.8
   },
   {
    "date": "2026-07-31",
-   "portfolio": 1092890.46,
+   "portfolio": 1075353.61,
    "market": 1092890.46,
    "rf": 1020709.9
   },
   {
    "date": "2026-08-03",
-   "portfolio": 1109939.55,
+   "portfolio": 1092129.13,
    "market": 1109939.55,
    "rf": 1020811.97
   },
   {
    "date": "2026-08-04",
-   "portfolio": 1130140.45,
+   "portfolio": 1112005.88,
    "market": 1130140.45,
    "rf": 1020914.05
   },
   {
    "date": "2026-08-05",
-   "portfolio": 1127541.13,
+   "portfolio": 1109448.27,
    "market": 1127541.13,
    "rf": 1021016.14
   },
   {
    "date": "2026-08-06",
-   "portfolio": 1125624.31,
+   "portfolio": 1107562.2,
    "market": 1125624.31,
    "rf": 1021118.24
   },
   {
    "date": "2026-08-07",
-   "portfolio": 1134066.49,
+   "portfolio": 1115868.92,
    "market": 1134066.49,
    "rf": 1021220.36
   },
   {
    "date": "2026-08-10",
-   "portfolio": 1133839.68,
+   "portfolio": 1115645.75,
    "market": 1133839.68,
    "rf": 1021322.48
   },
   {
    "date": "2026-08-11",
-   "portfolio": 1130438.16,
+   "portfolio": 1112298.81,
    "market": 1130438.16,
    "rf": 1021424.61
   },
   {
    "date": "2026-08-12",
-   "portfolio": 1133377.3,
+   "portfolio": 1115190.79,
    "market": 1133377.3,
    "rf": 1021526.75
   },
   {
    "date": "2026-08-13",
-   "portfolio": 1140064.22,
+   "portfolio": 1121770.41,
    "market": 1140064.22,
    "rf": 1021628.91
   },
   {
    "date": "2026-08-14",
-   "portfolio": 1137784.09,
+   "portfolio": 1119526.87,
    "market": 1137784.09,
    "rf": 1021731.07
   },
   {
    "date": "2026-08-17",
-   "portfolio": 1131640.06,
+   "portfolio": 1113481.43,
    "market": 1131640.06,
    "rf": 1021833.24
   },
   {
    "date": "2026-08-18",
-   "portfolio": 1124171.24,
+   "portfolio": 1106132.45,
    "market": 1124171.24,
    "rf": 1021935.43
   },
   {
    "date": "2026-08-19",
-   "portfolio": 1127543.75,
+   "portfolio": 1109450.85,
    "market": 1127543.75,
    "rf": 1022037.62
   },
   {
    "date": "2026-08-20",
-   "portfolio": 1116493.82,
+   "portfolio": 1098578.23,
    "market": 1116493.82,
    "rf": 1022139.82
   },
   {
    "date": "2026-08-21",
-   "portfolio": 1122522.89,
+   "portfolio": 1104510.55,
    "market": 1122522.89,
    "rf": 1022242.04
   },
   {
    "date": "2026-08-24",
-   "portfolio": 1119043.07,
+   "portfolio": 1101086.57,
    "market": 1119043.07,
    "rf": 1022344.26
   },
   {
    "date": "2026-08-25",
-   "portfolio": 1122624.0,
+   "portfolio": 1104610.04,
    "market": 1122624.0,
    "rf": 1022446.5
   },
   {
    "date": "2026-08-26",
-   "portfolio": 1122062.69,
+   "portfolio": 1104057.74,
    "market": 1122062.69,
    "rf": 1022548.74
   },
   {
    "date": "2026-08-27",
-   "portfolio": 1130253.75,
+   "portfolio": 1112117.36,
    "market": 1130253.75,
    "rf": 1022650.99
   },
   {
    "date": "2026-08-28",
-   "portfolio": 1126523.91,
+   "portfolio": 1108447.37,
    "market": 1126523.91,
    "rf": 1022753.26
   },
   {
    "date": "2026-08-31",
-   "portfolio": 1122919.04,
+   "portfolio": 1104900.34,
    "market": 1122919.04,
    "rf": 1022855.54
   },
   {
    "date": "2026-09-01",
-   "portfolio": 1113935.68,
+   "portfolio": 1096061.14,
    "market": 1113935.68,
    "rf": 1022957.82
   },
   {
    "date": "2026-09-02",
-   "portfolio": 1119616.76,
+   "portfolio": 1101651.05,
    "market": 1119616.76,
    "rf": 1023060.12
   },
   {
    "date": "2026-09-03",
-   "portfolio": 1132156.46,
+   "portfolio": 1113989.54,
    "market": 1132156.46,
    "rf": 1023162.42
   },
   {
    "date": "2026-09-04",
-   "portfolio": 1127514.62,
+   "portfolio": 1109422.19,
    "market": 1127514.62,
    "rf": 1023264.74
   },
   {
    "date": "2026-09-08",
-   "portfolio": 1120862.29,
+   "portfolio": 1102876.59,
    "market": 1120862.29,
    "rf": 1023367.07
   },
   {
    "date": "2026-09-09",
-   "portfolio": 1114921.72,
+   "portfolio": 1097031.35,
    "market": 1114921.72,
    "rf": 1023469.4
   },
   {
    "date": "2026-09-10",
-   "portfolio": 1108120.69,
+   "portfolio": 1090339.46,
    "market": 1108120.69,
    "rf": 1023571.75
   },
   {
    "date": "2026-09-11",
-   "portfolio": 1117539.72,
+   "portfolio": 1099607.34,
    "market": 1117539.72,
    "rf": 1023674.11
   },
   {
    "date": "2026-09-14",
-   "portfolio": 1113181.31,
+   "portfolio": 1095318.87,
    "market": 1113181.31,
    "rf": 1023776.47
   },
   {
    "date": "2026-09-15",
-   "portfolio": 1107838.04,
+   "portfolio": 1090061.34,
    "market": 1107838.04,
    "rf": 1023878.85
   },
   {
    "date": "2026-09-16",
-   "portfolio": 1102741.99,
+   "portfolio": 1085047.06,
    "market": 1102741.99,
    "rf": 1023981.24
   },
   {
    "date": "2026-09-17",
-   "portfolio": 1114982.42,
+   "portfolio": 1097091.08,
    "market": 1114982.42,
    "rf": 1024083.64
   },
   {
    "date": "2026-09-18",
-   "portfolio": 1115539.92,
+   "portfolio": 1097639.63,
    "market": 1115539.92,
    "rf": 1024186.05
   },
   {
    "date": "2026-09-21",
-   "portfolio": 1131826.8,
+   "portfolio": 1113665.17,
    "market": 1131826.8,
    "rf": 1024288.46
   },
   {
    "date": "2026-09-22",
-   "portfolio": 1131939.98,
+   "portfolio": 1113776.53,
    "market": 1131939.98,
    "rf": 1024390.89
   },
   {
    "date": "2026-09-23",
-   "portfolio": 1122997.66,
+   "portfolio": 1104977.7,
    "market": 1122997.66,
    "rf": 1024493.33
   },
   {
    "date": "2026-09-24",
-   "portfolio": 1122660.76,
+   "portfolio": 1104646.21,
    "market": 1122660.76,
    "rf": 1024595.78
   },
   {
    "date": "2026-09-25",
-   "portfolio": 1127600.46,
+   "portfolio": 1109506.65,
    "market": 1127600.46,
    "rf": 1024698.24
   },
   {
    "date": "2026-09-28",
-   "portfolio": 1118466.9,
+   "portfolio": 1100519.65,
    "market": 1118466.9,
    "rf": 1024800.71
   },
   {
    "date": "2026-09-29",
-   "portfolio": 1116229.97,
+   "portfolio": 1098318.61,
    "market": 1116229.97,
    "rf": 1024903.19
   },
   {
    "date": "2026-09-30",
-   "portfolio": 1113439.39,
+   "portfolio": 1095572.81,
    "market": 1113439.39,
    "rf": 1025005.68
   },
   {
    "date": "2026-10-01",
-   "portfolio": 1116236.08,
+   "portfolio": 1098324.63,
    "market": 1116236.08,
    "rf": 1025165.22
   },
   {
    "date": "2026-10-02",
-   "portfolio": 1124596.39,
+   "portfolio": 1106550.78,
    "market": 1124596.39,
    "rf": 1025325.18
   },
   {
    "date": "2026-10-05",
-   "portfolio": 1132361.72,
+   "portfolio": 1114191.5,
    "market": 1132361.72,
    "rf": 1025486.73
   },
   {
    "date": "2026-10-06",
-   "portfolio": 1138133.61,
+   "portfolio": 1119870.78,
    "market": 1138133.61,
    "rf": 1025647.92
   },
   {
    "date": "2026-10-07",
-   "portfolio": 1133641.03,
+   "portfolio": 1115450.28,
    "market": 1133641.03,
    "rf": 1025809.52
   },
   {
    "date": "2026-10-08",
-   "portfolio": 1129267.47,
+   "portfolio": 1111146.91,
    "market": 1129267.47,
    "rf": 1025971.14
   },
   {
    "date": "2026-10-09",
-   "portfolio": 1136348.46,
+   "portfolio": 1118114.28,
    "market": 1136348.46,
    "rf": 1026133.19
   },
   {
    "date": "2026-10-12",
-   "portfolio": 1135247.65,
+   "portfolio": 1117031.13,
    "market": 1135247.65,
    "rf": 1026295.25
   },
   {
    "date": "2026-10-13",
-   "portfolio": 1134503.85,
+   "portfolio": 1116299.26,
    "market": 1134503.85,
    "rf": 1026458.52
   },
   {
    "date": "2026-10-14",
-   "portfolio": 1121293.94,
+   "portfolio": 1103301.33,
    "market": 1121293.94,
    "rf": 1026622.2
   },
   {
    "date": "2026-10-15",
-   "portfolio": 1125875.78,
+   "portfolio": 1107809.64,
    "market": 1125875.78,
    "rf": 1026785.9
   },
   {
    "date": "2026-10-16",
-   "portfolio": 1112933.63,
+   "portfolio": 1095075.17,
    "market": 1112933.63,
    "rf": 1026948.85
   },
   {
    "date": "2026-10-19",
-   "portfolio": 1117307.18,
+   "portfolio": 1099378.54,
    "market": 1117307.18,
    "rf": 1027112.61
   },
   {
    "date": "2026-10-20",
-   "portfolio": 1121918.71,
+   "portfolio": 1103916.07,
    "market": 1121918.71,
    "rf": 1027275.61
   },
   {
    "date": "2026-10-21",
-   "portfolio": 1128047.62,
+   "portfolio": 1109946.63,
    "market": 1128047.62,
    "rf": 1027438.25
   },
   {
    "date": "2026-10-22",
-   "portfolio": 1115403.02,
+   "portfolio": 1097504.93,
    "market": 1115403.02,
    "rf": 1027599.74
   },
   {
    "date": "2026-10-23",
-   "portfolio": 1109779.94,
+   "portfolio": 1091972.08,
    "market": 1109779.94,
    "rf": 1027761.26
   },
   {
    "date": "2026-10-26",
-   "portfolio": 1117455.92,
+   "portfolio": 1099524.89,
    "market": 1117455.92,
    "rf": 1027923.19
   },
   {
    "date": "2026-10-27",
-   "portfolio": 1124388.19,
+   "portfolio": 1106345.92,
    "market": 1124388.19,
    "rf": 1028085.15
   },
   {
    "date": "2026-10-28",
-   "portfolio": 1128107.19,
+   "portfolio": 1110005.25,
    "market": 1128107.19,
    "rf": 1028245.57
   },
   {
    "date": "2026-10-29",
-   "portfolio": 1125340.18,
+   "portfolio": 1107282.64,
    "market": 1125340.18,
    "rf": 1028405.61
   },
   {
    "date": "2026-10-30",
-   "portfolio": 1105495.64,
+   "portfolio": 1087756.53,
    "market": 1105495.64,
    "rf": 1028565.29
   },
   {
    "date": "2026-11-02",
-   "portfolio": 1100824.56,
+   "portfolio": 1083160.4,
    "market": 1100824.56,
    "rf": 1028726.56
   },
   {
    "date": "2026-11-03",
-   "portfolio": 1104424.53,
+   "portfolio": 1086702.6,
    "market": 1104424.53,
    "rf": 1028887.86
   },
   {
    "date": "2026-11-04",
-   "portfolio": 1121413.0,
+   "portfolio": 1103418.47,
    "market": 1121413.0,
    "rf": 1029049.18
   },
   {
    "date": "2026-11-05",
-   "portfolio": 1072619.62,
+   "portfolio": 1055408.05,
    "market": 1072619.62,
    "rf": 1029209.35
   },
   {
    "date": "2026-11-06",
-   "portfolio": 1076814.67,
+   "portfolio": 1059535.78,
    "market": 1076814.67,
    "rf": 1029369.93
   },
   {
    "date": "2026-11-09",
-   "portfolio": 1103502.23,
+   "portfolio": 1085795.1,
    "market": 1103502.23,
    "rf": 1029532.51
   },
   {
    "date": "2026-11-10",
-   "portfolio": 1099485.69,
+   "portfolio": 1081843.02,
    "market": 1099485.69,
    "rf": 1029697.48
   },
   {
    "date": "2026-11-11",
-   "portfolio": 1113469.17,
+   "portfolio": 1095602.11,
    "market": 1113469.17,
    "rf": 1029862.46
   },
   {
    "date": "2026-11-12",
-   "portfolio": 1108619.58,
+   "portfolio": 1090830.34,
    "market": 1108619.58,
    "rf": 1030028.26
   },
   {
    "date": "2026-11-13",
-   "portfolio": 1104127.0,
+   "portfolio": 1086409.85,
    "market": 1104127.0,
    "rf": 1030193.69
   },
   {
    "date": "2026-11-16",
-   "portfolio": 1083865.88,
+   "portfolio": 1066473.84,
    "market": 1083865.88,
    "rf": 1030360.33
   },
   {
    "date": "2026-11-17",
-   "portfolio": 1071637.85,
+   "portfolio": 1054442.03,
    "market": 1071637.85,
    "rf": 1030526.6
   },
   {
    "date": "2026-11-18",
-   "portfolio": 1069525.48,
+   "portfolio": 1052363.55,
    "market": 1069525.48,
    "rf": 1030693.28
   },
   {
    "date": "2026-11-19",
-   "portfolio": 1048490.78,
+   "portfolio": 1031666.38,
    "market": 1048490.78,
    "rf": 1030860.0
   },
   {
    "date": "2026-11-20",
-   "portfolio": 1011627.99,
+   "portfolio": 995395.11,
    "market": 1011627.99,
    "rf": 1031025.57
   },
   {
    "date": "2026-11-23",
-   "portfolio": 1056999.81,
+   "portfolio": 1040038.87,
    "market": 1056999.81,
    "rf": 1031193.12
   },
   {
    "date": "2026-11-24",
-   "portfolio": 1052745.29,
+   "portfolio": 1035852.62,
    "market": 1052745.29,
    "rf": 1031360.7
   },
   {
    "date": "2026-11-25",
-   "portfolio": 1050841.21,
+   "portfolio": 1033979.1,
    "market": 1050841.21,
    "rf": 1031527.52
   },
   {
    "date": "2026-11-27",
-   "portfolio": 1069287.4,
+   "portfolio": 1052129.3,
    "market": 1069287.4,
    "rf": 1031694.76
   },
   {
    "date": "2026-11-30",
-   "portfolio": 1074285.72,
+   "portfolio": 1057047.41,
    "market": 1074285.72,
    "rf": 1031863.61
   },
   {
    "date": "2026-12-01",
-   "portfolio": 1084222.97,
+   "portfolio": 1066825.21,
    "market": 1084222.97,
    "rf": 1032032.88
   },
   {
    "date": "2026-12-02",
-   "portfolio": 1084490.73,
+   "portfolio": 1067088.67,
    "market": 1084490.73,
    "rf": 1032202.17
   }
  ],
- "trades": [],
+ "trades": [
+  {
+   "date": "2026-03-26",
+   "from_w": 1.0,
+   "to_w": 0.0,
+   "cost": 472.31
+  },
+  {
+   "date": "2026-04-02",
+   "from_w": 0.0,
+   "to_w": 1.0,
+   "cost": 472.31
+  }
+ ],
  "signal_history": [
   {
    "date": "2025-12-31",
@@ -1776,99 +1892,371 @@
    "source": "authors"
   },
   {
+   "date": "2026-01-07",
+   "noise_bp": 1.1159,
+   "z": -1.8716,
+   "w_target": 1.0,
+   "trade_date": "2026-01-08",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-01-14",
+   "noise_bp": 1.0267,
+   "z": -2.1324,
+   "w_target": 1.0,
+   "trade_date": "2026-01-15",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-01-21",
+   "noise_bp": 1.2086,
+   "z": -1.3028,
+   "w_target": 1.0,
+   "trade_date": "2026-01-22",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-01-28",
+   "noise_bp": 1.0806,
+   "z": -1.746,
+   "w_target": 1.0,
+   "trade_date": "2026-01-29",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-02-04",
+   "noise_bp": 1.0996,
+   "z": -1.5888,
+   "w_target": 1.0,
+   "trade_date": "2026-02-05",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-02-11",
+   "noise_bp": 1.1829,
+   "z": -1.2071,
+   "w_target": 1.0,
+   "trade_date": "2026-02-12",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-02-18",
+   "noise_bp": 1.2984,
+   "z": -0.7204,
+   "w_target": 1.0,
+   "trade_date": "2026-02-19",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-02-25",
+   "noise_bp": 1.3423,
+   "z": -0.5193,
+   "w_target": 1.0,
+   "trade_date": "2026-02-26",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-03-04",
+   "noise_bp": 1.3435,
+   "z": -0.4903,
+   "w_target": 1.0,
+   "trade_date": "2026-03-05",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-03-11",
+   "noise_bp": 1.5289,
+   "z": 0.2674,
+   "w_target": 1.0,
+   "trade_date": "2026-03-12",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-03-18",
+   "noise_bp": 1.6648,
+   "z": 0.821,
+   "w_target": 1.0,
+   "trade_date": "2026-03-19",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-03-25",
+   "noise_bp": 2.0413,
+   "z": 2.2074,
+   "w_target": 0.0,
+   "trade_date": "2026-03-26",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-04-01",
+   "noise_bp": 1.7995,
+   "z": 1.2384,
+   "w_target": 1.0,
+   "trade_date": "2026-04-02",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-04-08",
+   "noise_bp": 1.5449,
+   "z": 0.2789,
+   "w_target": 1.0,
+   "trade_date": "2026-04-09",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-04-15",
+   "noise_bp": 1.3126,
+   "z": -0.5839,
+   "w_target": 1.0,
+   "trade_date": "2026-04-16",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-04-22",
+   "noise_bp": 1.432,
+   "z": -0.1025,
+   "w_target": 1.0,
+   "trade_date": "2026-04-23",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-04-29",
+   "noise_bp": 1.3929,
+   "z": -0.2177,
+   "w_target": 1.0,
+   "trade_date": "2026-04-30",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-05-06",
+   "noise_bp": 1.155,
+   "z": -1.1577,
+   "w_target": 1.0,
+   "trade_date": "2026-05-07",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-05-13",
+   "noise_bp": 1.278,
+   "z": -0.6177,
+   "w_target": 1.0,
+   "trade_date": "2026-05-14",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-05-20",
+   "noise_bp": 1.1091,
+   "z": -1.2775,
+   "w_target": 1.0,
+   "trade_date": "2026-05-21",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-05-27",
+   "noise_bp": 1.0968,
+   "z": -1.2779,
+   "w_target": 1.0,
+   "trade_date": "2026-05-28",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-06-03",
+   "noise_bp": 1.18,
+   "z": -0.8957,
+   "w_target": 1.0,
+   "trade_date": "2026-06-04",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-06-10",
+   "noise_bp": 1.2041,
+   "z": -0.7636,
+   "w_target": 1.0,
+   "trade_date": "2026-06-11",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-06-17",
+   "noise_bp": 1.0378,
+   "z": -1.4267,
+   "w_target": 1.0,
+   "trade_date": "2026-06-18",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-06-24",
+   "noise_bp": 1.1572,
+   "z": -0.8782,
+   "w_target": 1.0,
+   "trade_date": "2026-06-25",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-07-01",
+   "noise_bp": 1.1793,
+   "z": -0.7497,
+   "w_target": 1.0,
+   "trade_date": "2026-07-02",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-07-08",
+   "noise_bp": 1.2314,
+   "z": -0.4872,
+   "w_target": 1.0,
+   "trade_date": "2026-07-09",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-07-15",
+   "noise_bp": 1.1462,
+   "z": -0.8493,
+   "w_target": 1.0,
+   "trade_date": "2026-07-16",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-07-22",
+   "noise_bp": 1.0993,
+   "z": -1.0271,
+   "w_target": 1.0,
+   "trade_date": "2026-07-23",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-07-29",
+   "noise_bp": 1.0334,
+   "z": -1.274,
+   "w_target": 1.0,
+   "trade_date": "2026-07-30",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-08-05",
+   "noise_bp": 1.1917,
+   "z": -0.544,
+   "w_target": 1.0,
+   "trade_date": "2026-08-06",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-08-12",
+   "noise_bp": 1.1481,
+   "z": -0.7097,
+   "w_target": 1.0,
+   "trade_date": "2026-08-13",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-08-19",
+   "noise_bp": 1.0678,
+   "z": -1.0355,
+   "w_target": 1.0,
+   "trade_date": "2026-08-20",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
    "date": "2026-08-26",
-   "noise_bp": 1.1209,
-   "z": -1.8517,
+   "noise_bp": 1.0709,
+   "z": -0.9829,
    "w_target": 1.0,
    "trade_date": "2026-08-27",
    "source": "final/data/processed/noise_fedinvest.csv"
   },
   {
    "date": "2026-09-02",
-   "noise_bp": 1.0644,
-   "z": -1.9896,
+   "noise_bp": 1.0144,
+   "z": -1.1936,
    "w_target": 1.0,
    "trade_date": "2026-09-03",
    "source": "final/data/processed/noise_fedinvest.csv"
   },
   {
    "date": "2026-09-09",
-   "noise_bp": 1.0766,
-   "z": -1.8327,
+   "noise_bp": 1.0266,
+   "z": -1.1057,
    "w_target": 1.0,
    "trade_date": "2026-09-10",
    "source": "final/data/processed/noise_fedinvest.csv"
   },
   {
    "date": "2026-09-16",
-   "noise_bp": 1.346,
-   "z": -0.6861,
+   "noise_bp": 1.296,
+   "z": 0.1712,
    "w_target": 1.0,
    "trade_date": "2026-09-17",
    "source": "final/data/processed/noise_fedinvest.csv"
   },
   {
    "date": "2026-09-23",
-   "noise_bp": 1.2741,
-   "z": -0.9499,
+   "noise_bp": 1.2241,
+   "z": -0.1418,
    "w_target": 1.0,
    "trade_date": "2026-09-24",
    "source": "final/data/processed/noise_fedinvest.csv"
   },
   {
    "date": "2026-09-30",
-   "noise_bp": 1.3883,
-   "z": -0.4538,
+   "noise_bp": 1.3383,
+   "z": 0.4033,
    "w_target": 1.0,
    "trade_date": "2026-10-01",
    "source": "final/data/processed/noise_fedinvest.csv"
   },
   {
    "date": "2026-10-07",
-   "noise_bp": 1.265,
-   "z": -0.9313,
+   "noise_bp": 1.215,
+   "z": -0.1736,
    "w_target": 1.0,
    "trade_date": "2026-10-08",
    "source": "final/data/processed/noise_fedinvest.csv"
   },
   {
    "date": "2026-10-14",
-   "noise_bp": 1.3773,
-   "z": -0.4404,
+   "noise_bp": 1.3273,
+   "z": 0.3859,
    "w_target": 1.0,
    "trade_date": "2026-10-15",
    "source": "final/data/processed/noise_fedinvest.csv"
   },
   {
    "date": "2026-10-21",
-   "noise_bp": 1.3355,
-   "z": -0.5895,
+   "noise_bp": 1.2855,
+   "z": 0.1844,
    "w_target": 1.0,
    "trade_date": "2026-10-22",
    "source": "final/data/processed/noise_fedinvest.csv"
   },
   {
    "date": "2026-10-28",
-   "noise_bp": 1.297,
-   "z": -0.723,
+   "noise_bp": 1.247,
+   "z": 0.0031,
    "w_target": 1.0,
    "trade_date": "2026-10-29",
    "source": "final/data/processed/noise_fedinvest.csv"
   },
   {
    "date": "2026-11-04",
-   "noise_bp": 1.3805,
-   "z": -0.3494,
+   "noise_bp": 1.3305,
+   "z": 0.4108,
    "w_target": 1.0,
    "trade_date": "2026-11-05",
    "source": "final/data/processed/noise_fedinvest.csv"
   },
   {
    "date": "2026-11-18",
-   "noise_bp": 1.2129,
-   "z": -1.0203,
+   "noise_bp": 1.1629,
+   "z": -0.4004,
    "w_target": 1.0,
    "trade_date": "2026-11-19",
+   "source": "final/data/processed/noise_fedinvest.csv"
+  },
+  {
+   "date": "2026-11-25",
+   "noise_bp": 1.137,
+   "z": -0.521,
+   "w_target": 1.0,
+   "trade_date": "2026-11-27",
    "source": "final/data/processed/noise_fedinvest.csv"
   }
  ]

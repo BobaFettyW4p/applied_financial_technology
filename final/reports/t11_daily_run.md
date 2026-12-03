@@ -29,6 +29,8 @@ default, not a decision. If the missing months' files are added, the run restate
 
 The live rule is now **weekly** (Wednesday close, trade next trading day; `strategy.weekly_signals`), because a month-end sample missed the three-week March 2020 spike (T9). z uses a **52-week window**, k = 2.0 frozen, offset +0.28 bp (T6). The 1-year window was chosen by the team after seeing results, not by the T8 training rule (which froze 756 days): on the authors' 2006-2025 data it gives Sharpe 0.68 against 0.86 for the frozen 151-week window and max drawdown −43.7% against −22.6%. Treat live results as that weaker variant. Coverage depends on the weekly FedInvest files in `data/raw/fedinvest/`.
 
+**Live result with the full weekly files (2026-01-02 → 2026-12-02):** 46 of 47 Wednesdays have a signal (2026-11-11 had no file: bond market holiday). The rule made **two trades**: out to T-bills after the **2026-03-25** signal (noise 2.09 bp, z = 2.21, k = 2) and back into the market after 2026-04-01 (z = 1.24). The market rose about 1.6% over that week, so the round trip cost about that much, plus 5 bp each way. Portfolio **+6.71%** vs market **+8.45%** vs T-bills +3.22%. One false alarm in a year does not say anything about skill either way. It is what a hedge that only works in liquidity crises looks like in a year without one: a spike that reverted. Latest signal 2026-11-25: z = −0.52, holding the market.
+
 ## Design change: monthly schedule (superseded)
 
 The brief asked for the weekly T8 schedule. Mid-task the coordinator cut the FedInvest download to

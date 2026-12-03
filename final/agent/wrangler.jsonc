@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "noise-portfolio-agent",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-13",
+  "compatibility_flags": ["nodejs_compat"],
+  "r2_buckets": [
+    {
+      // A new bucket, separate from assignment 5's treasury-pricing-data. Holds state.json.
+      "binding": "NOISE_BUCKET",
+      "bucket_name": "noise-portfolio-data",
+      "remote": true
+    }
+  ]
+}

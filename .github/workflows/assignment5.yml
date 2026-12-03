@@ -1,8 +1,9 @@
 name: assignment-5
 
 on:
+  # Every PR runs this workflow, because `test` and `terraform` are required checks on main.
+  # PRs that don't touch assignment 5 skip both jobs, and a skipped job counts as passed.
   pull_request:
-    paths: ["assignment_5/**", ".github/workflows/assignment5.yml"]
   push:
     branches: [main]
     paths: ["assignment_5/**", ".github/workflows/assignment5.yml"]
@@ -24,7 +25,27 @@ env:
   TF_VAR_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
 jobs:
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      a5: ${{ steps.filter.outputs.a5 }}
+    steps:
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            a5:
+              - "assignment_5/**"
+              - ".github/workflows/assignment5.yml"
+
   test:
+    needs: changes
+    # push to main is already path-filtered above; on PRs, run only if assignment 5 changed
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.a5 == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

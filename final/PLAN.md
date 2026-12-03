@@ -1,0 +1,81 @@
+# Final project: shared spec for all tasks
+
+The live plan, with every task card, is the Claude Doc "Final Project Plan: Treasury
+Noise Signal to Market Timing Agent". This file holds the parts that every task needs
+in the repo: the method spec, the file contracts and the decided defaults. When a task
+changes a contract, update this file in the same commit.
+
+## Decided defaults (2026-12-02)
+
+| Topic | Decision |
+|---|---|
+| Agent target | Poppy (Personal Agent Protocol 1.0) service: MCP server plus `/.well-known/poppy.json`, on Cloudflare Workers, same account as assignment 5 |
+| FedInvest download | Daily, every business day back to the earliest date offered, years ≤ 2025 first. Driven by the Claude desktop app (T4) |
+| Price convention | Mid of FedInvest buy/sell when both are > 0, else end-of-day. Record which per bond |
+| Rebalance | Weekly: signal at Wednesday close, trade at Thursday close (next trading day if a holiday) |
+| Live portfolio | Starts 2026-01-02 with $1,000,000 |
+| Verification bar | Correlation of levels > 0.8 with the authors' series on overlapping dates, and spikes on the same days |
+| Market proxy | Ken French daily Mkt-RF + RF; after French's last date, VTI adjusted closes and FRED DTB3 |
+| Costs | 0, 1, 5, 10, 20 bp per unit of weight traded |
+| Train / test | Choose parameters on 1987–2005, freeze, test on 2006–2025, then 2026 out of sample |
+
+## Method spec (Hu, Pan & Wang 2013, JF 68(6), Section I)
+
+- Universe: non-callable Treasury bills, notes and bonds. Exclude TIPS, FRNs, and quotes with a
+  price ≤ 0 or a negative yield.
+- Curve-fit set: remaining maturity from 1 month to 10 years.
+- Model: Svensson (NSS) instantaneous forward curve
+  `f(m) = b0 + b1·exp(−m/t1) + b2·(m/t1)·exp(−m/t1) + b3·(m/t2)·exp(−m/t2)`,
+  with constraints b0 > 0, b0 + b1 > 0, t1 > 0, t2 > 0.
+- Fit: minimize `Σ [(P_i(b) − P_i) / D_i]²` (dirty prices, D = Macaulay duration). Use multiple
+  (t1, t2) starts and keep the best.
+- Noise set: remaining maturity from 1 to 10 years (no bills).
+- Noise: `sqrt(mean((y_i − y_i(b))²))` in bp, where y_i is the market YTM and y_i(b) is the YTM
+  implied by the fitted curve's model price.
+- Filter: drop bonds whose yield error is more than 4 cross-sectional standard deviations from zero
+  before the final RMSE.
+- Reference: mean 3.61 bp and sd 2.17 bp over 1987–2011; 13.3 bp on 1987-10-19; 12.5 bp on 2001-09-21.
+- Answer key: `final/data/raw/Noise_Measure_2025.xlsx`, sheet "Noise Measure", columns `Date`,
+  `Noise_bp`, daily 1987-01-02 to 2025-12-31 (other columns are notes; ignore them).
+
+## File contracts
+
+All paths are relative to the repo root. Dates are ISO `YYYY-MM-DD`. Returns are simple daily
+returns in decimals.
+
+| File | Writer | Readers | Schema |
+|---|---|---|---|
+| `final/data/processed/noise_authors.csv` | T1 | T6, T8 | `date,noise_bp` |
+| `final/noise/noise.py` → `compute_noise(prices_csv, price_date, reference_dir, price_field="mid")` | T2 | T3, T5, T11 | returns dict `date, noise_bp, n_fit, n_noise, n_filtered, params{b0,b1,b2,b3,tau1,tau2}, price_field, bonds[]` |
+| `final/data/processed/noise_day_YYYY-MM-DD.json` | T2, T5 | T3, T13 | the dict above; each bond has `cusip, type, maturity, years, price_used, market_ytm, model_ytm, error_bp, in_fit, in_noise, filtered` |
+| `final/data/raw/fedinvest/securityprice_YYYY-MM-DD.csv` + `manifest.csv` | T4 | T5 | the FedInvest CSV as downloaded; manifest `date,rows,status,note` |
+| `final/data/processed/noise_fedinvest.csv` | T5 | T6, T8, T11 | `date,noise_bp,n_fit,n_noise,n_filtered,b0,b1,b2,b3,tau1,tau2,price_field` |
+| `final/data/processed/returns.csv` | T7 | T8, T9, T11 | `date,rm,rf,source` |
+| `final/backtest/weights_<strategy>.csv` + `train_choice.json` | T8 | T9, T11 | `date,noise_bp,z,w_market` (`w_market` is the weight held over the next day) |
+| `final/backtest/results.json` | T9 | T12, T13 | metrics per strategy × cost level |
+| `final/agent/state.json` | T11 (T10 writes a stub) | T10, T12 | see below |
+
+`state.json`:
+
+```json
+{
+  "as_of": "2026-12-01",
+  "data_date": "2026-11-30",
+  "strategy": "binary_z",
+  "inception": {"date": "2026-01-02", "capital": 1000000},
+  "w_market": 1.0,
+  "last_rebalance": "2026-11-26",
+  "signal": {"noise_bp": 1.02, "z": -0.4, "threshold": 1.5},
+  "nav": [{"date": "2026-01-02", "portfolio": 1000000, "market": 1000000, "rf": 1000000}],
+  "trades": [{"date": "2026-03-12", "from_w": 1.0, "to_w": 0.0, "cost": 500.0}]
+}
+```
+
+## Repo conventions
+
+- Python: run with `uv run` from the repo root. Dependencies live in the root `pyproject.toml`;
+  don't add packages in a task branch without saying so in the task's report.
+- Code under `final/<area>/`, tests in `final/tests/`, reports in `final/reports/`, figures in
+  `final/figures/`.
+- Reuse assignment 5 code by importing it (`assignment_5/scripts/`) or copying it with a note of
+  where it came from.

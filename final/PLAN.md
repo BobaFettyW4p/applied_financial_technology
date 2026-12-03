@@ -47,7 +47,7 @@ returns in decimals.
 |---|---|---|---|
 | `final/data/processed/noise_authors.csv` | T1 | T6, T8 | `date,noise_bp` |
 | `final/noise/noise.py` → `compute_noise(prices_csv, price_date, reference_dir, price_field="mid")` | T2 | T3, T5, T11 | returns dict `date, noise_bp, n_fit, n_noise, n_filtered, params{b0,b1,b2,b3,tau1,tau2}, price_field, bonds[]` |
-| `final/data/processed/noise_day_YYYY-MM-DD.json` | T2, T5 | T3, T13 | the dict above; each bond has `cusip, type, maturity, years, price_used, market_ytm, model_ytm, error_bp, in_fit, in_noise, filtered` |
+| `final/data/processed/noise_day_YYYY-MM-DD.json` (T2); T5 writes them to `final/data/processed/noise_days/` with an extra `build` key | T2, T5 | T3, T13 | the dict above; each bond has `cusip, type, maturity, years, price_used, market_ytm, model_ytm, error_bp, in_fit, in_noise, filtered` |
 | `final/data/raw/fedinvest/securityprice_YYYY-MM-DD.csv` + `manifest.csv` | T4 | T5 | the FedInvest CSV as downloaded; manifest `date,rows,status,note` |
 | `final/data/processed/noise_fedinvest.csv` | T5 | T6, T8, T11 | `date,noise_bp,n_fit,n_noise,n_filtered,b0,b1,b2,b3,tau1,tau2,price_field` |
 | `final/data/processed/returns.csv` | T7 | T8, T9, T11 | `date,rm,rf,source` |

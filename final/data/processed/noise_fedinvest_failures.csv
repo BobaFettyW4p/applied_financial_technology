@@ -1,0 +1,2 @@
+date,file,status,reason
+2026-11-20,assignment_5/data/raw/history/securityprice_2026-11-20.csv,unpublished,"end-of-day = 0 for all 402 bills, notes and bonds (downloaded before FedInvest posted end-of-day prices)"

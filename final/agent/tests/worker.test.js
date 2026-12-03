@@ -330,8 +330,10 @@ test('real state.json (T11 daily_run) is valid and every tool answers on it', { 
   const dec = decideAllocation(real);
   assert.equal(dec.schedule, 'weekly');
   assert.equal(dec.target_w_market, real.signal.w_target);
-  // Weekly: when the latest signal was a Wednesday, it is also the next signal day.
-  assert.ok(dec.next_signal_date >= real.signal.date && isTradingDay(dec.next_signal_date));
+  // Weekly: the next signal day is after the latest signal unless that signal is dated at data_date.
+  if (real.signal.date < real.data_date) assert.ok(dec.next_signal_date > real.signal.date);
+  else assert.ok(dec.next_signal_date >= real.signal.date);
+  assert.ok(isTradingDay(dec.next_signal_date));
   assert.ok(dec.trade_date_for_that_signal > dec.next_signal_date);
   // A date in a week with no file answers with the latest earlier signal.
   const mid = decideAllocation(real, { date: '2026-03-15' });

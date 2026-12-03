@@ -67,9 +67,17 @@ returns in decimals.
   "last_rebalance": "2026-11-26",
   "signal": {"noise_bp": 1.02, "z": -0.4, "threshold": 1.5},
   "nav": [{"date": "2026-01-02", "portfolio": 1000000, "market": 1000000, "rf": 1000000}],
-  "trades": [{"date": "2026-03-12", "from_w": 1.0, "to_w": 0.0, "cost": 500.0}]
+  "trades": [{"date": "2026-03-12", "from_w": 1.0, "to_w": 0.0, "cost": 500.0}],
+  "signal_history": [{"date": "2026-01-02", "noise_bp": 1.95, "z": -0.06}]
 }
 ```
+
+`signal_history` (added by T10, optional) is the daily signal since inception, in date order.
+The agent's `get_signal(date)` and `decide_allocation(date)` need it for past dates; without it
+they answer only for `data_date`. `last_rebalance` is the latest scheduled rebalance date (the
+Thursday trade date, or the next trading day), whether or not the weight changed; `trades` lists
+only actual weight changes. `cost` is in dollars. An optional `note` is free text (the stub uses
+it to say the data is synthetic).
 
 ## Repo conventions
 

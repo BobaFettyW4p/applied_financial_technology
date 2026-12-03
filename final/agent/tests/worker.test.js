@@ -1,0 +1,286 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import worker from '../src/index.js';
+import { buildPoppy } from '../src/poppy.js';
+import { TOOLS } from '../src/mcp.js';
+import {
+  decideAllocation, getCurrentAllocation, getHistory, getReturnToDate, getSignal, validateState,
+} from '../src/portfolio.js';
+import { isTradingDay, tradeDateForSignal } from '../src/calendar.js';
+
+const state = JSON.parse(readFileSync(new URL('../stub/state.json', import.meta.url)));
+const envWith = (doc = state) => ({ NOISE_BUCKET: { async get(key) {
+  assert.equal(key, 'state.json');
+  return doc === null ? null : { async json() { return structuredClone(doc); } };
+} } });
+
+const MCP_HEADERS = {
+  'content-type': 'application/json',
+  accept: 'application/json, text/event-stream',
+  'mcp-protocol-version': '2025-06-18',
+};
+async function rpc(body, { headers = {}, env = envWith(), base = 'https://agent.example.com' } = {}) {
+  const response = await worker.fetch(new Request(`${base}/mcp`, {
+    method: 'POST', headers: { ...MCP_HEADERS, ...headers }, body: JSON.stringify(body),
+  }), env);
+  return { response, body: response.status === 200 ? await response.json() : await response.text() };
+}
+const call = (name, args = {}, opts) =>
+  rpc({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name, arguments: args } }, opts);
+
+// ---------- stub data ----------
+
+test('stub state follows the PLAN.md schema and is labelled synthetic', () => {
+  assert.doesNotThrow(() => validateState(state));
+  assert.match(state.note, /SYNTHETIC/);
+  assert.equal(state.inception.date, '2026-01-02');
+  assert.equal(state.inception.capital, 1_000_000);
+  assert.equal(state.nav[0].date, '2026-01-02');
+  assert.equal(state.nav.at(-1).date, '2026-11-30');
+  assert.equal(state.data_date, '2026-11-30');
+  assert.deepEqual(state.nav[0], { date: '2026-01-02', portfolio: 1e6, market: 1e6, rf: 1e6 });
+  assert.ok(state.nav.every(r => isTradingDay(r.date)), 'nav has only NYSE trading days');
+  assert.ok(state.trades.length >= 2);
+  for (const t of state.trades) {
+    // Every trade is on the trade date for a Wednesday signal, and the weights chain.
+    const sig = state.signal_history.filter(s => s.date < t.date).at(-1);
+    assert.equal(tradeDateForSignal(sig.date), t.date);
+    assert.equal(t.to_w, sig.z > state.signal.threshold ? 0 : 1);
+  }
+  assert.equal(state.trades.at(-1).to_w, state.w_market);
+  assert.ok(!isTradingDay('2026-11-26') && state.last_rebalance === '2026-11-27', 'Thanksgiving trade moves to Friday');
+});
+
+// ---------- tools on the stub ----------
+
+test('get_signal returns the latest signal with a plain-English reading', () => {
+  const out = getSignal(state);
+  assert.equal(out.as_of, '2026-12-01');
+  assert.equal(out.data_date, '2026-11-30');
+  assert.equal(out.signal_date, '2026-11-30');
+  assert.equal(out.noise_bp, state.signal.noise_bp);
+  assert.equal(out.z, state.signal.z);
+  assert.equal(out.threshold, 1.5);
+  assert.equal(out.above_threshold, false);
+  assert.match(out.reading, /^Noise is \d+\.\d\d bp on 2026-11-30/);
+  assert.ok(!out.reading.includes('\n'));
+});
+
+test('get_signal by date uses the last observation on or before it', () => {
+  const stressed = getSignal(state, { date: '2026-03-11' });
+  assert.equal(stressed.signal_date, '2026-03-11');
+  assert.equal(stressed.above_threshold, true);
+  assert.match(stressed.reading, /above the threshold/);
+  const weekend = getSignal(state, { date: '2026-03-14' }); // Saturday
+  assert.equal(weekend.signal_date, '2026-03-13');
+  assert.throws(() => getSignal(state, { date: '2025-12-31' }), /No signal before 2026-01-02/);
+  assert.throws(() => getSignal(state, { date: '2026-13-01' }), /YYYY-MM-DD/);
+});
+
+test('decide_allocation applies the binary_z rule and compares with holdings', () => {
+  const now = decideAllocation(state);
+  assert.equal(now.target_w_market, 1);
+  assert.equal(now.target_w_rf, 0);
+  assert.equal(now.current_w_market, 1);
+  assert.equal(now.differs_from_current, false);
+  assert.equal(now.executes_trades, false);
+  assert.match(now.reason, /at or below the threshold 1\.50/);
+  assert.equal(now.next_signal_date, '2026-12-02');
+  assert.equal(now.trade_date_for_that_signal, '2026-12-03');
+  assert.equal(now.as_of, state.as_of);
+  assert.equal(now.data_date, state.data_date);
+
+  // 2026-03-11 (Wednesday): stressed signal while still holding the market -> switch.
+  const switchDay = decideAllocation(state, { date: '2026-03-11' });
+  assert.equal(switchDay.is_signal_day, true);
+  assert.equal(switchDay.target_w_market, 0);
+  assert.equal(switchDay.current_w_market, 1);
+  assert.equal(switchDay.differs_from_current, true);
+  assert.equal(switchDay.trade_date_for_that_signal, '2026-03-12');
+  assert.equal(state.trades[0].date, '2026-03-12');
+});
+
+test('get_current_allocation reports weights, last rebalance and as_of', () => {
+  const out = getCurrentAllocation(state);
+  assert.equal(out.w_market, 1);
+  assert.equal(out.w_rf, 0);
+  assert.equal(out.last_rebalance, '2026-11-27');
+  assert.deepEqual(out.last_trade, state.trades.at(-1));
+  assert.equal(out.portfolio_value, state.nav.at(-1).portfolio);
+  assert.equal(out.as_of, '2026-12-01');
+  assert.equal(out.data_date, '2026-11-30');
+});
+
+test('get_return_to_date matches the nav series', () => {
+  const out = getReturnToDate(state);
+  const first = state.nav[0], last = state.nav.at(-1);
+  assert.equal(out.start_date, '2026-01-02');
+  assert.equal(out.end_date, '2026-11-30');
+  assert.equal(out.trading_days, state.nav.length - 1);
+  for (const key of ['portfolio', 'market', 'rf']) {
+    assert.ok(Math.abs(out[key].cumulative_return - (last[key] / first[key] - 1)) < 1e-6, key);
+    assert.ok(out[key].max_drawdown <= 0);
+  }
+  assert.ok(out.portfolio.annualized_vol > 0.05 && out.portfolio.annualized_vol < 0.4);
+  assert.ok(out.market.max_drawdown < -0.05);
+  assert.equal(out.rf.annualized_vol, 0);
+  assert.equal(out.rf.sharpe, null);
+  assert.ok(Number.isFinite(out.portfolio.sharpe) && Number.isFinite(out.market.sharpe));
+
+  // Max drawdown by brute force.
+  let worst = 0;
+  state.nav.forEach((a, i) => state.nav.slice(i).forEach(b => { worst = Math.min(worst, b.market / a.market - 1); }));
+  assert.ok(Math.abs(out.market.max_drawdown - worst) < 1e-6);
+
+  const since = getReturnToDate(state, { since: '2026-06-30' });
+  assert.equal(since.start_date, '2026-06-30');
+  const base = state.nav.find(r => r.date === '2026-06-30');
+  assert.ok(Math.abs(since.portfolio.cumulative_return - (last.portfolio / base.portfolio - 1)) < 1e-6);
+  assert.equal(getReturnToDate(state, { since: '2026-07-04' }).start_date, '2026-07-02'); // holiday weekend
+  assert.throws(() => getReturnToDate(state, { since: '2027-01-01' }), /after the latest data/);
+});
+
+test('get_history returns the nav and trades slice', () => {
+  const out = getHistory(state, { start: '2026-03-01', end: '2026-04-30' });
+  assert.ok(out.nav.every(r => r.date >= '2026-03-01' && r.date <= '2026-04-30'));
+  assert.equal(out.nav[0].date, '2026-03-02');
+  assert.equal(out.nav.at(-1).date, '2026-04-30');
+  assert.deepEqual(out.trades.map(t => t.date), ['2026-03-12', '2026-04-09']);
+  assert.equal(out.as_of, state.as_of);
+  assert.equal(out.data_date, state.data_date);
+  assert.equal(getHistory(state).nav.length, state.nav.length);
+  assert.throws(() => getHistory(state, { start: '2026-05-01', end: '2026-04-01' }), /after end/);
+});
+
+test('every tool answer states as_of and data_date', () => {
+  for (const tool of TOOLS) {
+    const out = tool.fn(state, {});
+    assert.equal(out.as_of, state.as_of, tool.name);
+    assert.equal(out.data_date, state.data_date, tool.name);
+  }
+});
+
+// ---------- poppy.json ----------
+
+test('poppy.json has the required fields and no auth', async () => {
+  const response = await worker.fetch(new Request('https://noise-portfolio-agent.example.workers.dev/.well-known/poppy.json'), envWith());
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /^application\/json/);
+  assert.ok(response.headers.get('cache-control'));
+  assert.equal(response.headers.get('set-cookie'), null);
+  const doc = await response.json();
+  assert.deepEqual(Object.keys(doc).sort(), ['apis', 'organization', 'protocol_version']);
+  assert.equal(doc.protocol_version, '1.0');
+  assert.equal(doc.organization.domain, 'noise-portfolio-agent.example.workers.dev');
+  assert.ok(doc.organization.name.length > 0);
+  assert.equal(doc.apis.length, 1);
+  assert.equal(doc.apis[0].type, 'mcp');
+  assert.equal(doc.apis[0].url, 'https://noise-portfolio-agent.example.workers.dev/mcp');
+  assert.ok(doc.apis[0].description.length > 20);
+  assert.equal('auth' in doc, false);
+});
+
+test('poppy.json domain matches the serving host, with a non-443 port', () => {
+  assert.equal(buildPoppy(new URL('https://Agent.Example.com/.well-known/poppy.json')).organization.domain, 'agent.example.com');
+  assert.equal(buildPoppy(new URL('https://agent.example.com:443/.well-known/poppy.json')).organization.domain, 'agent.example.com');
+  const custom = buildPoppy(new URL('https://agent.example.com:8443/.well-known/poppy.json'));
+  assert.equal(custom.organization.domain, 'agent.example.com:8443');
+  assert.equal(custom.apis[0].url, 'https://agent.example.com:8443/mcp');
+  const local = buildPoppy(new URL('http://127.0.0.1:8787/.well-known/poppy.json'));
+  assert.equal(local.organization.domain, '127.0.0.1:8787');
+  assert.equal(local.apis[0].url, 'http://127.0.0.1:8787/mcp');
+});
+
+test('HEAD poppy.json has headers and no body; writes are refused', async () => {
+  const head = await worker.fetch(new Request('https://a.example/.well-known/poppy.json', { method: 'HEAD' }), envWith());
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), '');
+  const post = await worker.fetch(new Request('https://a.example/.well-known/poppy.json', { method: 'POST' }), envWith());
+  assert.equal(post.status, 405);
+});
+
+test('plain HTTP is redirected to HTTPS except on loopback', async () => {
+  const r = await worker.fetch(new Request('http://a.example/.well-known/poppy.json'), envWith());
+  assert.equal(r.status, 308);
+  assert.equal(r.headers.get('location'), 'https://a.example/.well-known/poppy.json');
+  const mcp = await worker.fetch(new Request('http://a.example/mcp', { method: 'POST', body: '{}' }), envWith());
+  assert.equal(mcp.status, 400);
+});
+
+test('issuerless: no protected resource metadata, unknown paths 404', async () => {
+  const prm = await worker.fetch(new Request('https://a.example/.well-known/oauth-protected-resource'), envWith());
+  assert.equal(prm.status, 404);
+});
+
+// ---------- MCP over Streamable HTTP ----------
+
+test('MCP initialize -> tools/list -> tools/call round trip', async () => {
+  const init = await rpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {
+    protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } });
+  assert.equal(init.response.status, 200);
+  assert.equal(init.body.result.protocolVersion, '2025-06-18');
+  assert.equal(init.body.result.serverInfo.name, 'noise-portfolio');
+  assert.ok(init.body.result.capabilities.tools);
+  assert.equal(init.response.headers.get('mcp-session-id'), null, 'stateless');
+  assert.equal(init.response.headers.get('set-cookie'), null);
+
+  const note = await worker.fetch(new Request('https://agent.example.com/mcp', { method: 'POST', headers: MCP_HEADERS,
+    body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) }), envWith());
+  assert.equal(note.status, 202);
+
+  const list = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+  const tools = list.body.result.tools;
+  assert.deepEqual(tools.map(t => t.name).sort(),
+    ['decide_allocation', 'get_current_allocation', 'get_history', 'get_return_to_date', 'get_signal']);
+  for (const t of tools) {
+    assert.ok(t.description.length > 80, `${t.name} description`);
+    assert.equal(t.annotations.readOnlyHint, true);
+  }
+  assert.deepEqual(Object.keys(tools.find(t => t.name === 'get_history').inputSchema.properties).sort(), ['end', 'start']);
+
+  for (const [name, args] of [['get_signal', {}], ['decide_allocation', { date: '2026-03-11' }],
+    ['get_current_allocation', {}], ['get_return_to_date', { since: '2026-06-30' }],
+    ['get_history', { start: '2026-03-01', end: '2026-03-31' }]]) {
+    const res = await call(name, args);
+    assert.equal(res.response.status, 200, name);
+    const result = res.body.result;
+    assert.notEqual(result.isError, true, name);
+    assert.equal(result.structuredContent.as_of, '2026-12-01', name);
+    assert.equal(result.structuredContent.data_date, '2026-11-30', name);
+    assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent, name);
+  }
+});
+
+test('MCP accepts Poppy-Session and Poppy-Version headers without requiring them', async () => {
+  const headers = { 'poppy-session': 'eyJhbGciOiJFUzI1NiJ9.e30.not-verified', 'poppy-version': '1.0' };
+  const withHeaders = await call('get_current_allocation', {}, { headers });
+  assert.equal(withHeaders.response.status, 200);
+  assert.equal(withHeaders.body.result.structuredContent.w_market, 1);
+  const without = await call('get_current_allocation');
+  assert.deepEqual(without.body.result, withHeaders.body.result);
+  const poppy = await worker.fetch(new Request('https://a.example/.well-known/poppy.json', { headers }), envWith());
+  assert.equal(poppy.status, 200);
+});
+
+test('tokens in URLs are refused', async () => {
+  for (const q of ['access_token=abc', 'poppy_session=abc']) {
+    const r = await worker.fetch(new Request(`https://a.example/mcp?${q}`, { method: 'POST', headers: MCP_HEADERS, body: '{}' }), envWith());
+    assert.equal(r.status, 400);
+    assert.equal((await r.json()).error, 'invalid_request');
+  }
+});
+
+test('MCP errors: bad arguments, missing state, GET without SSE', async () => {
+  const bad = await call('get_signal', { date: 'yesterday' });
+  assert.equal(bad.body.result.isError, true);
+  const outOfRange = await call('get_signal', { date: '2025-06-01' });
+  assert.equal(outOfRange.body.result.isError, true);
+  assert.match(outOfRange.body.result.content[0].text, /No signal before/);
+  const missing = await call('get_signal', {}, { env: envWith(null) });
+  assert.equal(missing.body.result.isError, true);
+  assert.match(missing.body.result.content[0].text, /state\.json is missing/);
+  const get = await worker.fetch(new Request('https://a.example/mcp', { headers: { accept: 'text/event-stream' } }), envWith());
+  assert.equal(get.status, 405);
+  assert.equal(get.headers.get('allow'), 'POST');
+});

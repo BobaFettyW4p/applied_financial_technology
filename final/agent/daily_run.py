@@ -313,6 +313,7 @@ def build_state(cfg: dict, as_of: str, recompute_noise: bool = False, log=print)
         "w_market": float(last["w_market"]),
         "last_rebalance": ds(trade_dates.iloc[-1]) if len(trade_dates) else None,
         "signal": {"date": ds(signals.index[-1]), "noise_bp": r4(cur["noise_bp"]), "z": r4(cur["z"]),
+                   **window_stats(cur, cfg),
                    "threshold": float(cfg["k"]), "w_target": float(cur["w_target"]),
                    "trade_date": ds(cur["trade_date"]) if pd.notna(cur["trade_date"]) else None,
                    "source": cur["source"]},
@@ -323,11 +324,19 @@ def build_state(cfg: dict, as_of: str, recompute_noise: bool = False, log=print)
                 for d, row in live.iterrows()],
         "trades": res["trades"],
         "signal_history": [
-            {"date": ds(d), "noise_bp": r4(row.noise_bp), "z": r4(row.z), "w_target": float(row.w_target),
+            {"date": ds(d), "noise_bp": r4(row.noise_bp), "z": r4(row.z), **window_stats(row, cfg),
+             "w_target": float(row.w_target),
              "trade_date": ds(row.trade_date) if pd.notna(row.trade_date) else None, "source": row.source}
             for d, row in hist.iterrows()],
     }
     return state
+
+
+def window_stats(row, cfg: dict) -> dict:
+    """Trailing-window mean and sd behind a weekly signal's z (weekly schedule only)."""
+    if cfg["schedule"] != "weekly" or "mean_bp" not in row or pd.isna(row["mean_bp"]):
+        return {}
+    return {"window_mean_bp": r4(row["mean_bp"]), "window_sd_bp": r4(row["sd_bp"]), "window_weeks": cfg["window_weeks"]}
 
 
 def dumps(state: dict) -> str:

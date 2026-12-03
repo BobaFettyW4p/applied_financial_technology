@@ -1,17 +1,18 @@
-// The MCP server: five read-only tools over the portfolio state in R2.
+// The MCP server: eight read-only tools over the portfolio state in R2.
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CfWorkerJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/cfworker';
 import { z } from 'zod';
 import {
   ToolError, decideAllocation, getCurrentAllocation, getHistory, getReturnToDate, getSignal,
 } from './portfolio.js';
+import { explainSignal, getBacktestStats, whatIf } from './whatif.js';
 
 export const SERVER_INFO = { name: 'noise-portfolio', version: '1.0.0' };
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
-export const INSTRUCTIONS = `Read-only data about a live portfolio (started 2026-01-02 with $1,000,000) that switches between the US stock market and 3-month T-bills using a Treasury market "noise" illiquidity signal (Hu, Pan & Wang 2013). High noise means stressed, illiquid Treasury markets. Every answer states as_of (when the state was published) and data_date (the last market close it covers). None of these tools trade. get_signal and get_history can also return a clearly labelled BACKTEST (simulated, not live) for 2006-2025 when asked about a date before the live start.`;
+export const INSTRUCTIONS = `Read-only data about a live portfolio (started 2026-01-02 with $1,000,000) that switches between the US stock market and 3-month T-bills using a Treasury market "noise" illiquidity signal (Hu, Pan & Wang 2013). High noise means stressed, illiquid Treasury markets. Every answer states as_of (when the state was published) and data_date (the last market close it covers). None of these tools trade. explain_signal explains a z-score; what_if and get_backtest_stats are BACKTEST simulations, not live results. get_signal and get_history can also return a clearly labelled BACKTEST (simulated, not live) for 2006-2025 when asked about a date before the live start.`;
 
 export const TOOLS = [
   {
@@ -23,7 +24,7 @@ export const TOOLS = [
   {
     name: 'decide_allocation',
     fn: decideAllocation,
-    description: 'Apply the frozen allocation rule to the signal and report the target stock-market and T-bill weights, the reason, and whether that differs from current holdings, plus the next scheduled signal and trade dates. Use this for "what should the portfolio hold?" or "will it switch?". It does NOT place trades; a separate daily job does.',
+    description: 'Apply the live allocation rule (binary: market when z is below k, otherwise T-bills) to the signal and report the target stock-market and T-bill weights, the reason, and whether that differs from current holdings, plus the next scheduled signal and trade dates. Use this for "what should the portfolio hold?" or "will it switch?". It does NOT place trades; a separate daily job does.',
     inputSchema: { date: isoDate.optional().describe('Apply the rule to the signal on or before this date, YYYY-MM-DD. Omit for the latest.') },
   },
   {
@@ -46,6 +47,28 @@ export const TOOLS = [
       start: isoDate.optional().describe('First date, YYYY-MM-DD. Defaults to inception. A start before inception also returns the labelled BACKTEST series.'),
       end: isoDate.optional().describe('Last date, YYYY-MM-DD. Defaults to the latest data date.'),
     },
+  },
+  {
+    name: 'explain_signal',
+    fn: explainSignal,
+    description: 'Explain a signal: the noise reading, the trailing-window mean and standard deviation behind its z-score, the noise level at which the rule would move to T-bills, and how far the reading is from it. Use this for "why is z what it is?" or "how close are we to switching?". Omit date for the latest signal.',
+    inputSchema: { date: isoDate.optional().describe('Signal on or before this date, YYYY-MM-DD. Omit for the latest.') },
+  },
+  {
+    name: 'what_if',
+    fn: whatIf,
+    description: 'BACKTEST ONLY. Re-run the weekly binary rule on the 1990-2025 history with a different threshold k, z-window (weeks) or trading cost, and compare with the live rule, the frozen T8 rule and buy-and-hold. Train and test results are returned for each. Use it to explore sensitivity; the answer is a simulation, not a forecast, and picking the best variant after the fact is data mining.',
+    inputSchema: {
+      k: z.number().optional().describe('z-score threshold, 0.25 to 4. Default: the live rule\'s k.'),
+      window_weeks: z.number().optional().describe('Trailing window of weekly samples for z, 8 to 260. Default: the live rule\'s window.'),
+      cost_bp: z.number().optional().describe('Transaction cost in basis points per unit of turnover, 0 to 100. Default 5.'),
+    },
+  },
+  {
+    name: 'get_backtest_stats',
+    fn: getBacktestStats,
+    description: 'BACKTEST ONLY. The backtest comparison table for the weekly binary rule (live 52-week window, 104-week, and the frozen T8 window) with Sharpe, drawdown, switches and a significance test against buy-and-hold, plus plain-language caveats about how thin the evidence is.',
+    inputSchema: {},
   },
 ];
 

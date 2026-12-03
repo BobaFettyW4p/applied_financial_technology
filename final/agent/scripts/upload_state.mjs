@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { validateBacktest, validateState } from '../src/portfolio.js';
 import { BACKTEST_KEY, STATE_KEY } from '../src/poppy.js';
+import { WHATIF_KEY, validateWhatIf } from '../src/whatif.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const [mode, fileArg] = process.argv.slice(2);
@@ -40,5 +41,18 @@ if (!fileArg && existsSync(btFile)) {
   console.log(`Uploading ${btFile} (BACKTEST ${bt.start} to ${bt.end}) as ${bucket}/${BACKTEST_KEY}`);
   const r2 = spawnSync(process.execPath, btArgs, { cwd: root, stdio: 'inherit' });
   if (r2.error) throw r2.error;
-  process.exit(r2.status ?? 1);
+  if (r2.status !== 0) process.exit(r2.status ?? 1);
+}
+
+// Optional: the what_if data (python final/backtest/export_backtest.py writes it).
+const wiFile = resolve(root, 'whatif_data.json');
+if (!fileArg && existsSync(wiFile)) {
+  const wi = validateWhatIf(JSON.parse(readFileSync(wiFile, 'utf8')));
+  const wiArgs = [wrangler, 'r2', 'object', 'put', `${bucket}/${WHATIF_KEY}`,
+    '--file', wiFile, '--content-type', 'application/json', mode];
+  if (mode === '--local') wiArgs.push('--persist-to', resolve(root, '.wrangler/state'));
+  console.log(`Uploading ${wiFile} (BACKTEST data ${wi.start} to ${wi.end}) as ${bucket}/${WHATIF_KEY}`);
+  const r3 = spawnSync(process.execPath, wiArgs, { cwd: root, stdio: 'inherit' });
+  if (r3.error) throw r3.error;
+  process.exit(r3.status ?? 1);
 }

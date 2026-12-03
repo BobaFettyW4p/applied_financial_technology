@@ -155,7 +155,8 @@ test('get_history returns the nav and trades slice', () => {
 });
 
 test('every tool answer states as_of and data_date', () => {
-  for (const tool of TOOLS) {
+  const needsBacktestData = new Set(['what_if', 'get_backtest_stats']); // covered in tests/whatif.test.js
+  for (const tool of TOOLS.filter(t => !needsBacktestData.has(t.name))) {
     const out = tool.fn(state, {});
     assert.equal(out.as_of, state.as_of, tool.name);
     assert.equal(out.data_date, state.data_date, tool.name);
@@ -233,7 +234,8 @@ test('MCP initialize -> tools/list -> tools/call round trip', async () => {
   const list = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const tools = list.body.result.tools;
   assert.deepEqual(tools.map(t => t.name).sort(),
-    ['decide_allocation', 'get_current_allocation', 'get_history', 'get_return_to_date', 'get_signal']);
+    ['decide_allocation', 'explain_signal', 'get_backtest_stats', 'get_current_allocation', 'get_history',
+      'get_return_to_date', 'get_signal', 'what_if']);
   for (const t of tools) {
     assert.ok(t.description.length > 80, `${t.name} description`);
     assert.equal(t.annotations.readOnlyHint, true);
@@ -412,4 +414,37 @@ test('the Worker serves backtest data when backtest.json is in storage, and igno
   assert.equal(broken.body.result.isError, true); // no backtest: error, but live tools still work
   const live = await call('get_signal', {}, { env: envWith(state, { signals: 'nope' }) });
   assert.notEqual(live.body.result.isError, true);
+});
+
+// ---------- dashboard ----------
+
+test('GET /dashboard renders the state as self-contained HTML with a nonce CSP', async () => {
+  const res = await worker.fetch(new Request('https://agent.example.com/dashboard'), envWith());
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /^text\/html/);
+  const csp = res.headers.get('content-security-policy');
+  assert.match(csp, /default-src 'none'/);
+  const nonce = /script-src 'nonce-([^']+)'/.exec(csp)[1];
+  const html = await res.text();
+  assert.ok(html.includes(`<script nonce="${nonce}">`));
+  assert.ok(!/https?:\/\/(?!agent\.example)/.test(html.replace(/https?:\/\/www\.w3\.org\/2000\/svg/g, '')), 'no external URLs');
+  assert.match(html, /Noise-timed portfolio/);
+  assert.match(html, new RegExp(`Data through ${state.data_date}`));
+  assert.match(html, /<svg[^>]*role="img"/);
+  assert.match(html, /Table view/);
+  const head = await worker.fetch(new Request('https://agent.example.com/dashboard', { method: 'HEAD' }), envWith());
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), '');
+  const post = await worker.fetch(new Request('https://agent.example.com/dashboard', { method: 'POST' }), envWith());
+  assert.equal(post.status, 405);
+});
+
+test('GET /dashboard is a 503 without state and escapes text', async () => {
+  const empty = { NOISE_BUCKET: { async get() { return null; } } };
+  const res = await worker.fetch(new Request('https://agent.example.com/dashboard'), empty);
+  assert.equal(res.status, 503);
+  const evil = structuredClone(state);
+  evil.inception.date = '2026-01-02<img src=x onerror=alert(1)>';
+  const { renderDashboard } = await import('../src/dashboard.js');
+  assert.ok(!renderDashboard(evil, 'n').includes('<img src=x'));
 });

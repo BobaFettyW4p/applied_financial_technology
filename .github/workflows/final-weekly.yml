@@ -1,0 +1,72 @@
+name: final-weekly
+
+# Weekly update of the live noise-timed portfolio: fetch the latest Wednesday FedInvest file, rebuild
+# final/agent/state.json and open a PR. Merging the PR runs final.yml, which deploys the new state.
+# A change in the target weight also opens an issue (the alert).
+#
+# GITHUB_TOKEN-created PRs do not trigger other workflows, so final.yml's checks will not run on the PR.
+# To get checks on it, add a repo secret WEEKLY_PR_TOKEN (a PAT with contents + pull-requests write).
+# Repo setting needed: Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+
+on:
+  schedule:
+    - cron: "0 23 * * 3"   # Wednesday 23:00 UTC (6-7 pm New York); FedInvest may not have posted end-of-day prices yet
+    - cron: "0 13 * * 4"   # Thursday 13:00 UTC: retry
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Price date (YYYY-MM-DD, a Wednesday). Default: the latest Wednesday."
+        required: false
+
+concurrency:
+  group: final-weekly
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.WEEKLY_PR_TOKEN || github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - name: Fetch the file and rebuild the state
+        id: upd
+        env:
+          DATE_INPUT: ${{ github.event.inputs.date }}
+        run: |
+          ARGS=""
+          if [ -n "$DATE_INPUT" ]; then ARGS="--date $DATE_INPUT"; fi
+          uv run python final/agent/weekly_update.py $ARGS --summary weekly_summary.md
+      - name: Open a PR
+        if: steps.upd.outputs.changed == 'true'
+        env:
+          D: ${{ steps.upd.outputs.signal_date }}
+        run: |
+          BR="weekly/$D"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BR"
+          git add final/agent/state.json final/agent/data/noise_live.csv final/data/raw/fedinvest
+          git commit -m "Weekly update: signal $D"
+          git push -f origin "$BR"
+          if [ -z "$(gh pr list --head "$BR" --json number -q '.[0].number')" ]; then
+            gh pr create --base main --head "$BR" --title "Weekly update: signal $D" --body-file weekly_summary.md
+          else
+            gh pr comment "$BR" --body-file weekly_summary.md
+          fi
+      - name: Alert on a target-weight change
+        if: steps.upd.outputs.alert == 'true'
+        env:
+          D: ${{ steps.upd.outputs.signal_date }}
+        run: gh issue create --title "Noise signal changed the target weight ($D)" --body-file weekly_summary.md

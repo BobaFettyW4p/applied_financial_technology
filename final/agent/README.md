@@ -30,6 +30,10 @@ with `source: "backtest"`, `get_history(start before 2026-01-02)` adds `backtest
 `backtest_trades` next to the live rows, and `decide_allocation` refuses backtest dates. Every such
 answer says BACKTEST, not live. A missing or invalid `backtest.json` is ignored.
 
+**Dashboard:** `GET /dashboard` serves a self-contained HTML page (inline SVG, no external requests, nonce CSP) rendered from the same `state.json`: holding, value, return vs market and T-bills with the T-bill weeks shaded, z-score vs the threshold, table views and the trade list (`src/dashboard.js`).
+
+`final/agent/whatif_data.json` (`uv run python final/backtest/export_backtest.py` writes it with `backtest.json`) holds the authors' daily noise and market / T-bill returns for `what_if`; `npm run data:*` uploads it as `whatif_data.json`. Without it, `what_if` and `get_backtest_stats` say the data is not loaded and the other tools are unaffected. `tests/whatif.test.js` checks the JavaScript rule against the Python T9b numbers.
+
 ## Tools
 
 | Tool | Answers |
@@ -39,6 +43,9 @@ answer says BACKTEST, not live. A missing or invalid `backtest.json` is ignored.
 | `get_current_allocation()` | weights, last rebalance, last trade, portfolio value |
 | `get_return_to_date(since?)` | cumulative and annualized return, annualized vol, Sharpe (vs rf), max drawdown for portfolio, market and rf |
 | `get_history(start?, end?)` | the nav rows and trades between two dates |
+| `explain_signal(date?)` | noise, trailing-window mean and sd, z, the noise level that triggers T-bills and the headroom |
+| `what_if(k?, window_weeks?, cost_bp?)` | BACKTEST: re-runs the weekly binary rule on 1990-2025 with other settings, next to the live rule, the frozen T8 rule and buy-and-hold. Needs `whatif_data.json` |
+| `get_backtest_stats()` | BACKTEST: the window-comparison table (T9b) with caveats. Needs `whatif_data.json` |
 
 Every answer includes `as_of` and `data_date`. Two rules are known (`RULES` in
 `src/portfolio.js`), picked by `state.strategy`:

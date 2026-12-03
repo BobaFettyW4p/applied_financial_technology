@@ -75,6 +75,19 @@ def test_monthly_no_lookahead():
     pd.testing.assert_series_equal(full["w_market"].loc[:cut], part["w_market"].loc[:cut])
 
 
+def test_weekly_signal_uses_wednesday_samples_only():
+    cal = pd.bdate_range("2020-01-01", "2023-12-29")
+    rng = np.random.default_rng(2)
+    obs = pd.Series(rng.normal(1.0, 0.1, len(cal)), index=cal)
+    sig = S.weekly_signals(obs, cal, 151)
+    assert (sig.index.weekday == 2).mean() > 0.95  # Wednesdays, or the prior day on a holiday
+    assert sig["z"].iloc[:150].isna().all() and sig["z"].iloc[150:].notna().all()
+    part = S.weekly_signals(obs[obs.index <= "2022-06-15"], cal, 151)
+    pd.testing.assert_frame_equal(sig.loc[:part.index[-1]], part)  # no look-ahead
+    f = S.build_monthly("binary", {"k": 2.0}, obs, cal, 151, sampling="weekly")
+    assert f["w_market"].isin([0.0, 1.0]).all()
+
+
 # ---------------------------------------------------------------------------- live run vs strategy.py
 
 
@@ -93,9 +106,14 @@ def state(cfg):
     return D.build_state(cfg, AS_OF, log=lambda *a: None)
 
 
-def test_weights_match_strategy_cli(computed, tmp_path):
+def test_weights_match_strategy_cli(computed, cfg, tmp_path):
     """strategy.py's monthly CLI, given the same spliced noise, gives the live run's weights."""
     obs = computed["obs"]
+    if cfg["schedule"] == "weekly":
+        ref = S.weekly_signals(obs, computed["rets"].index, cfg["window_weeks"])
+        sig = computed["signals"]
+        pd.testing.assert_frame_equal(sig[["noise_bp", "z"]], ref[["noise_bp", "z"]])
+        return
     noise_csv = tmp_path / "spliced.csv"
     obs.rename("noise_bp").rename_axis("date").reset_index().to_csv(noise_csv, index=False)
     S.main(["--schedule", "monthly", "--noise", str(noise_csv), "--out", str(tmp_path)])
@@ -110,7 +128,10 @@ def test_weights_match_strategy_cli(computed, tmp_path):
 def test_pre_2026_signals_come_from_authors_only(computed, cfg):
     """Through 2025 the spliced monthly signal equals the authors-only one."""
     authors = S.load_noise(D.p(cfg["authors_csv"]))
-    a = S.monthly_signals(authors, cfg["window_months"])
+    if cfg["schedule"] == "weekly":
+        a = S.weekly_signals(authors, computed["rets"].index, cfg["window_weeks"])
+    else:
+        a = S.monthly_signals(authors, cfg["window_months"])
     s = computed["signals"]
     pre = s.index[s.index <= "2025-12-31"]
     pd.testing.assert_frame_equal(s.loc[pre, ["noise_bp", "z"]], a.loc[pre, ["noise_bp", "z"]])
@@ -144,8 +165,10 @@ def test_nav_recomputed_independently(state, cfg):
 
 
 def test_state_contract(state):
-    assert state["strategy"] == "binary" and state["schedule"] == "monthly"
-    assert state["rule"]["k"] == 2.0 and state["rule"]["window_months"] == 36
+    weekly = state["schedule"] == "weekly"
+    unit, window = ("week", "window_weeks") if weekly else ("month", "window_months")
+    assert state["strategy"] == "binary" and state["schedule"] in ("weekly", "monthly")
+    assert state["rule"]["k"] == 2.0 and state["rule"][window] == (52 if weekly else 36)
     assert state["inception"] == {"date": "2026-01-02", "capital": 1000000}
     assert state["nav"][0] == {"date": "2026-01-02", "portfolio": 1e6, "market": 1e6, "rf": 1e6}
     assert state["data_date"] == state["nav"][-1]["date"]
@@ -153,8 +176,8 @@ def test_state_contract(state):
     hist = [h["date"] for h in state["signal_history"]]
     assert hist == sorted(hist) and hist[0] < state["inception"]["date"]
     cov = state["data_coverage"]
-    assert cov["months_with_file"] + cov["months_missing"] + cov["months_open"] == cov["months"]
-    for m in cov["monthly"]:
+    assert cov[unit + "s_with_file"] + cov[unit + "s_missing"] + cov[unit + "s_open"] == cov[unit + "s"]
+    for m in cov["weekly" if weekly else "monthly"]:
         if m["status"] == "file":
             assert m["signal_date"] in hist
 

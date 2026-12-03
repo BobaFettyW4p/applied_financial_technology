@@ -1,0 +1,332 @@
+{
+  "objective": "annualized Sharpe of daily excess returns (portfolio - rf), gross (0 cost)",
+  "train_period": [
+    "1990-02-02",
+    "2005-12-31"
+  ],
+  "train_note": "evaluation starts after the longest warm-up in the grid so all configs share the same days",
+  "noise_file": "final/data/processed/noise_authors.csv",
+  "schedule": "signal at Wednesday close (last trading day <= Wednesday), trade at next trading day's close",
+  "chosen": {
+    "binary": {
+      "params": {
+        "k": 2.0,
+        "W": 756
+      },
+      "train_sharpe": 0.44546514795135483
+    },
+    "linear": {
+      "params": {
+        "k1": 1.5,
+        "k2": 3.0,
+        "W": 252
+      },
+      "train_sharpe": 0.43299007461489447
+    },
+    "change": {
+      "params": {
+        "W": 756
+      },
+      "train_sharpe": 0.45074944499414116
+    }
+  },
+  "grid": [
+    {
+      "rule": "buy_and_hold",
+      "params": {},
+      "n_days": 4013,
+      "ann_return": 0.11130282202738329,
+      "ann_vol": 0.15877856489392825,
+      "sharpe": 0.49843884651002435,
+      "max_dd": -0.49225604938802037,
+      "pct_in_market": 1.0,
+      "n_trades": 0
+    },
+    {
+      "rule": "binary",
+      "params": {
+        "k": 0.5,
+        "W": 252
+      },
+      "n_days": 4013,
+      "ann_return": 0.05775562738840434,
+      "ann_vol": 0.13782176270894433,
+      "sharpe": 0.19326971236003504,
+      "max_dd": -0.5585174366493177,
+      "pct_in_market": 0.7864440568153501,
+      "n_trades": 122
+    },
+    {
+      "rule": "binary",
+      "params": {
+        "k": 1.0,
+        "W": 252
+      },
+      "n_days": 4013,
+      "ann_return": 0.08439947104661116,
+      "ann_vol": 0.14735735367769237,
+      "sharpe": 0.35885167034104254,
+      "max_dd": -0.5030472029955044,
+      "pct_in_market": 0.8759033142287566,
+      "n_trades": 84
+    },
+    {
+      "rule": "binary",
+      "params": {
+        "k": 1.5,
+        "W": 252
+      },
+      "n_days": 4013,
+      "ann_return": 0.09612131096859744,
+      "ann_vol": 0.1524400743976351,
+      "sharpe": 0.4224454465436349,
+      "max_dd": -0.4977581380894621,
+      "pct_in_market": 0.9379516571143782,
+      "n_trades": 44
+    },
+    {
+      "rule": "binary",
+      "params": {
+        "k": 2.0,
+        "W": 252
+      },
+      "n_days": 4013,
+      "ann_return": 0.09429769837720592,
+      "ann_vol": 0.1546962555097523,
+      "sharpe": 0.40775362783590496,
+      "max_dd": -0.49191773871526445,
+      "pct_in_market": 0.9601295788686768,
+      "n_trades": 38
+    },
+    {
+      "rule": "binary",
+      "params": {
+        "k": 2.5,
+        "W": 252
+      },
+      "n_days": 4013,
+      "ann_return": 0.09514310408216597,
+      "ann_vol": 0.1569071015112935,
+      "sharpe": 0.4091392047878896,
+      "max_dd": -0.4922560493880216,
+      "pct_in_market": 0.981559930226763,
+      "n_trades": 22
+    },
+    {
+      "rule": "linear",
+      "params": {
+        "k1": 0.5,
+        "k2": 1.5,
+        "W": 252
+      },
+      "n_days": 4013,
+      "ann_return": 0.08584510090278208,
+      "ann_vol": 0.1439996395908353,
+      "sharpe": 0.3730717772115086,
+      "max_dd": -0.5091735881073383,
+      "pct_in_market": 0.8714690853364141,
+      "n_trades": 210
+    },
+    {
+      "rule": "linear",
+      "params": {
+        "k1": 1.0,
+        "k2": 2.0,
+        "W": 252
+      },
+      "n_days": 4013,
+      "ann_return": 0.09622410926780844,
+      "ann_vol": 0.15068385367926168,
+      "sharpe": 0.4262225926971917,
+      "max_dd": -0.5004792513602175,
+      "pct_in_market": 0.9306449001867345,
+      "n_trades": 131
+    },
+    {
+      "rule": "linear",
+      "params": {
+        "k1": 1.0,
+        "k2": 2.5,
+        "W": 252
+      },
+      "n_days": 4013,
+      "ann_return": 0.09687646093030255,
+      "ann_vol": 0.15178610334090448,
+      "sharpe": 0.42814676730729895,
+      "max_dd": -0.4976033834784699,
+      "pct_in_market": 0.944151167457168,
+      "n_trades": 141
+    },
+    {
+      "rule": "linear",
+      "params": {
+        "k1": 1.5,
+        "k2": 3.0,
+        "W": 252
+      },
+      "n_days": 4013,
+      "ann_return": 0.09860287553812563,
+      "ann_vol": 0.15478397008430725,
+      "sharpe": 0.43299007461489447,
+      "max_dd": -0.4932329300924332,
+      "pct_in_market": 0.9695059747297669,
+      "n_trades": 71
+    },
+    {
+      "rule": "change",
+      "params": {
+        "W": 252
+      },
+      "n_days": 4013,
+      "ann_return": 0.09607767834471503,
+      "ann_vol": 0.15400802047164278,
+      "sharpe": 0.4194422441116494,
+      "max_dd": -0.4931230087187074,
+      "pct_in_market": 0.9466733117368552,
+      "n_trades": 58
+    },
+    {
+      "rule": "binary",
+      "params": {
+        "k": 0.5,
+        "W": 756
+      },
+      "n_days": 4013,
+      "ann_return": 0.08860186344607168,
+      "ann_vol": 0.14258838802473112,
+      "sharpe": 0.3930902646136753,
+      "max_dd": -0.4959951530504555,
+      "pct_in_market": 0.8542237727385995,
+      "n_trades": 48
+    },
+    {
+      "rule": "binary",
+      "params": {
+        "k": 1.0,
+        "W": 756
+      },
+      "n_days": 4013,
+      "ann_return": 0.07929717087499388,
+      "ann_vol": 0.1480022602901491,
+      "sharpe": 0.3260535418351817,
+      "max_dd": -0.528913803374959,
+      "pct_in_market": 0.9028158484923997,
+      "n_trades": 40
+    },
+    {
+      "rule": "binary",
+      "params": {
+        "k": 1.5,
+        "W": 756
+      },
+      "n_days": 4013,
+      "ann_return": 0.08269429670971729,
+      "ann_vol": 0.1507036210836785,
+      "sharpe": 0.3437533235087948,
+      "max_dd": -0.5378347495890525,
+      "pct_in_market": 0.9334662347371044,
+      "n_trades": 26
+    },
+    {
+      "rule": "binary",
+      "params": {
+        "k": 2.0,
+        "W": 756
+      },
+      "n_days": 4013,
+      "ann_return": 0.10023174628402742,
+      "ann_vol": 0.15324443896503426,
+      "sharpe": 0.44546514795135483,
+      "max_dd": -0.49225604938802037,
+      "pct_in_market": 0.9561425367555445,
+      "n_trades": 16
+    },
+    {
+      "rule": "binary",
+      "params": {
+        "k": 2.5,
+        "W": 756
+      },
+      "n_days": 4013,
+      "ann_return": 0.1002246362022794,
+      "ann_vol": 0.1554038511968158,
+      "sharpe": 0.44137674528825893,
+      "max_dd": -0.4922560493880208,
+      "pct_in_market": 0.9755793670570645,
+      "n_trades": 12
+    },
+    {
+      "rule": "linear",
+      "params": {
+        "k1": 0.5,
+        "k2": 1.5,
+        "W": 756
+      },
+      "n_days": 4013,
+      "ann_return": 0.08014513759717157,
+      "ann_vol": 0.14638526201040156,
+      "sharpe": 0.3333718419996394,
+      "max_dd": -0.5279593464740688,
+      "pct_in_market": 0.8996498028829836,
+      "n_trades": 103
+    },
+    {
+      "rule": "linear",
+      "params": {
+        "k1": 1.0,
+        "k2": 2.0,
+        "W": 756
+      },
+      "n_days": 4013,
+      "ann_return": 0.08384755046961745,
+      "ann_vol": 0.15004216959244818,
+      "sharpe": 0.3517041206355812,
+      "max_dd": -0.5212020510280126,
+      "pct_in_market": 0.9320096860512729,
+      "n_trades": 73
+    },
+    {
+      "rule": "linear",
+      "params": {
+        "k1": 1.0,
+        "k2": 2.5,
+        "W": 756
+      },
+      "n_days": 4013,
+      "ann_return": 0.09026967583762269,
+      "ann_vol": 0.15084522464765074,
+      "sharpe": 0.3898139788379669,
+      "max_dd": -0.49221048162702463,
+      "pct_in_market": 0.9434775140596495,
+      "n_trades": 87
+    },
+    {
+      "rule": "linear",
+      "params": {
+        "k1": 1.5,
+        "k2": 3.0,
+        "W": 756
+      },
+      "n_days": 4013,
+      "ann_return": 0.09682823903654247,
+      "ann_vol": 0.1531605936243571,
+      "sharpe": 0.42539151214263493,
+      "max_dd": -0.49225604938802137,
+      "pct_in_market": 0.9645170338115056,
+      "n_trades": 62
+    },
+    {
+      "rule": "change",
+      "params": {
+        "W": 756
+      },
+      "n_days": 4013,
+      "ann_return": 0.10147479615875232,
+      "ann_vol": 0.1543171587195061,
+      "sharpe": 0.45074944499414116,
+      "max_dd": -0.4775346243196471,
+      "pct_in_market": 0.9608771492648891,
+      "n_trades": 40
+    }
+  ]
+}

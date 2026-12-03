@@ -10,9 +10,9 @@ changes a contract, update this file in the same commit.
 | Topic | Decision |
 |---|---|
 | Agent target | Poppy (Personal Agent Protocol 1.0) service: MCP server plus `/.well-known/poppy.json`, on Cloudflare Workers, same account as assignment 5 |
-| FedInvest download | Monthly (changed 2026-12-02 from daily, which was too slow): one file per calendar month back to the earliest date offered, years ≤ 2025 first, plus the 62 daily Aug–Nov 2026 files from assignment 5. Driven by the Claude desktop app (T4) |
+| FedInvest download | Monthly files back to 2008-05 plus 62 daily Aug–Nov 2026 files from assignment 5. Weekly (Wednesday) files for 2008–2026 are fetched by `final/noise/fetch_fedinvest.py` (changed 2026-12-02: the live portfolio is weekly) |
 | Price convention | Mid of FedInvest buy/sell when both are > 0. Notes and bonds with no mid are dropped (`require_mid=True`, default since T3); bills fall back to end-of-day. Record which per bond |
-| Rebalance | Backtest on the authors' daily series (T8/T9): weekly, with the signal at Wednesday's close and the trade at the next trading day's close. Live portfolio (T11): monthly, because our own series is monthly. The signal is on the last available FedInvest date of each month and the trade is at the next trading day's close. z uses a 36-month window on monthly samples, with T8's frozen k = 2.0 and no re-tuning. T9 also evaluates this monthly variant. Shared logic: `strategy.build_monthly`. |
+| Rebalance | Backtest on the authors' daily series (T8/T9): weekly, with the signal at Wednesday's close and the trade at the next trading day's close. Live portfolio (T11): **weekly** on Wednesday FedInvest files (changed 2026-12-02 from monthly: a month-end sample missed the 3-week March 2020 spike). z uses a **52-week (1-year) window** on weekly samples with T8's frozen k = 2.0. The 1-year window is a deliberate post-hoc choice by the team, not the frozen W = 756 (151 weeks): on the 2006–2025 backtest it gives Sharpe 0.68 vs 0.86 and max drawdown −43.7% vs −22.6% (buy-and-hold 0.55), so it is weaker than the frozen rule. Splice: authors' series through 2025-12-31, ours + 0.28 bp (T6) from 2026. Shared logic: `strategy.build_monthly`. |
 | Live portfolio | Starts 2026-01-02 with $1,000,000 |
 | Verification bar | Correlation of levels > 0.8 with the authors' series on overlapping dates, and spikes on the same days |
 | Market proxy | Ken French daily Mkt-RF + RF; after French's last date, VTI adjusted closes and FRED DTB3 |
@@ -85,14 +85,14 @@ Thursday trade date, or the next trading day), whether or not the weight changed
 only actual weight changes. `cost` is in dollars. An optional `note` is free text (the stub uses
 it to say the data is synthetic).
 
-T11 (live, monthly schedule) writes the same keys with these differences: `strategy` is
+T11 (live, weekly schedule) writes the same keys with these differences: `strategy` is
 `"binary"` (T8's rule, w = 1 if z < k else 0, so z == k means T-bills; the server's `binary_z`
-holds the market at z == k and is kept only for the stub); a top-level `"schedule": "monthly"`;
+holds the market at z == k and is kept only for the stub); a top-level `"schedule": "weekly"`;
 `signal` gains `date` (the signal's own date, the month's last FedInvest file, which can be
 before `data_date`), `w_target`, `trade_date` and `source`; `signal_history` is one row per
 monthly signal (from the December 2025 signal that set the inception weight) with
 `date, noise_bp, z, w_target, trade_date, source`; `last_rebalance` is the latest monthly trade
-date. Extra keys `rule` (k, window_months, schedule, cost), `performance` and `data_coverage`
+date. Extra keys `rule` (k, window_weeks or window_months, schedule, cost), `performance` and `data_coverage`
 (month-by-month: file / missing / open, plus the splice offset and overlap) are informational.
 
 ## Repo conventions

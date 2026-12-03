@@ -25,7 +25,11 @@ four monthly signals from Aug to Nov use our own noise. All four are far from th
 year" is therefore a statement about Aug–Dec plus the 2025 carry-in. For January to July it is the
 default, not a decision. If the missing months' files are added, the run restates those months.
 
-## Design change: monthly schedule
+## Design change 2026-12-02: weekly schedule, 1-year window (supersedes the monthly section below)
+
+The live rule is now **weekly** (Wednesday close, trade next trading day; `strategy.weekly_signals`), because a month-end sample missed the three-week March 2020 spike (T9). z uses a **52-week window**, k = 2.0 frozen, offset +0.28 bp (T6). The 1-year window was chosen by the team after seeing results, not by the T8 training rule (which froze 756 days): on the authors' 2006-2025 data it gives Sharpe 0.68 against 0.86 for the frozen 151-week window and max drawdown −43.7% against −22.6%. Treat live results as that weaker variant. Coverage depends on the weekly FedInvest files in `data/raw/fedinvest/`.
+
+## Design change: monthly schedule (superseded)
 
 The brief asked for the weekly T8 schedule. Mid-task the coordinator cut the FedInvest download to
 one file per month, so the live rule is now **monthly**, with nothing re-tuned:

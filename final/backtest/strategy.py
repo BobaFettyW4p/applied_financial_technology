@@ -180,6 +180,7 @@ def build(rule: str, params: dict, noise_aligned: pd.Series) -> pd.DataFrame:
 #                until the next trade. A month with no observation means no rebalance that month.
 
 MONTHLY_WINDOW = 36
+WEEKLY_WINDOW = 151  # round(756 / 5): the frozen W = 756 trading days in weekly samples
 
 
 def monthly_signals(noise_obs: pd.Series, window_months: int = MONTHLY_WINDOW) -> pd.DataFrame:
@@ -190,6 +191,21 @@ def monthly_signals(noise_obs: pd.Series, window_months: int = MONTHLY_WINDOW) -
     roll = last.rolling(window_months, min_periods=window_months)
     z = (last - roll.mean()) / roll.std(ddof=1)
     return pd.DataFrame({"noise_bp": last, "z": z})
+
+
+def weekly_signals(noise_obs: pd.Series, calendar: pd.DatetimeIndex, window_weeks: int = WEEKLY_WINDOW) -> pd.DataFrame:
+    """Weekly-sampled signals for the live run: one row per weekly signal date (`schedule`'s Wednesday
+    close, or the last trading day before it) that has a noise observation dated exactly then.
+    z over the trailing `window_weeks` weekly samples (incl. current), sample sd, min periods = window.
+    Weeks with no observation are skipped, never filled."""
+    cal = pd.DatetimeIndex(calendar).sort_values()
+    sd = pd.DatetimeIndex(schedule(cal)["signal_date"])
+    s = noise_obs.dropna().sort_index()
+    s = s[~s.index.duplicated(keep="last")]
+    w = s[s.index.isin(sd)]
+    roll = w.rolling(window_weeks, min_periods=window_weeks)
+    z = (w - roll.mean()) / roll.std(ddof=1)
+    return pd.DataFrame({"noise_bp": w, "z": z})
 
 
 def target_from_z(rule: str, params: dict, z: pd.Series) -> pd.Series:
@@ -218,11 +234,12 @@ def monthly_schedule(signal_dates: pd.DatetimeIndex, calendar: pd.DatetimeIndex)
 
 
 def build_monthly(rule: str, params: dict, noise_obs: pd.Series, calendar: pd.DatetimeIndex,
-                  window_months: int = MONTHLY_WINDOW) -> pd.DataFrame:
+                  window_months: int = MONTHLY_WINDOW, sampling: str = "monthly") -> pd.DataFrame:
     """Daily frame on the calendar (from the first observation): the latest monthly signal known at
     each close (signal_date, noise_bp, z) and w_market, the weight held over the next day. Before
     the signal has a full window the strategy holds the market (w = 1), as in the weekly version."""
-    sig = monthly_signals(noise_obs, window_months)
+    sig = (weekly_signals(noise_obs, calendar, window_months) if sampling == "weekly"
+           else monthly_signals(noise_obs, window_months))  # window_months = the window in samples
     target = target_from_z(rule, params, sig["z"])
     cal = pd.DatetimeIndex(calendar).sort_values()
     cal = cal[cal >= sig.index[0]]

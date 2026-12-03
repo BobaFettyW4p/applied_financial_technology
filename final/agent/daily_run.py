@@ -57,8 +57,8 @@ def load_config(path: Path = CONFIG) -> dict:
     cfg = json.loads(Path(path).read_text())
     choice = json.loads((ROOT / "final/backtest/train_choice.json").read_text())
     frozen = choice["chosen"][cfg["strategy"]]["params"]
-    if cfg["schedule"] != "monthly":
-        raise SystemExit("daily_run implements the monthly live schedule only (see daily_run_config.json)")
+    if cfg["schedule"] not in ("monthly", "weekly"):
+        raise SystemExit("daily_run implements the monthly and weekly live schedules only (see daily_run_config.json)")
     if cfg["k"] != frozen["k"]:
         raise SystemExit(f"config k = {cfg['k']} differs from the frozen T8 value {frozen['k']}")
     cfg["params"] = {"k": cfg["k"]}
@@ -171,9 +171,11 @@ def compute(cfg: dict, recompute_noise: bool = False, log=print) -> dict:
     authors = strategy.load_noise(p(cfg["authors_csv"]))
     ours, t5 = live_noise(cfg, recompute_noise, log)
     obs = splice(cfg, authors, ours)
-    W = cfg["window_months"]
-    frame = strategy.build_monthly(cfg["strategy"], cfg["params"], obs, rets.index, W)
-    signals = strategy.monthly_signals(obs, W)
+    weekly = cfg["schedule"] == "weekly"
+    W = cfg["window_weeks"] if weekly else cfg["window_months"]
+    frame = strategy.build_monthly(cfg["strategy"], cfg["params"], obs, rets.index, W,
+                                   sampling="weekly" if weekly else "monthly")
+    signals = strategy.weekly_signals(obs, rets.index, W) if weekly else strategy.monthly_signals(obs, W)
     signals["w_target"] = strategy.target_from_z(cfg["strategy"], cfg["params"], signals["z"]).fillna(1.0)
     sched = strategy.monthly_schedule(signals.index, frame.index)
     signals["trade_date"] = sched.set_index("signal_date")["trade_date"].reindex(signals.index)
@@ -230,32 +232,48 @@ def build_state(cfg: dict, as_of: str, recompute_noise: bool = False, log=print)
     hist = signals[signals.index >= first_sig]
     cur = signals.iloc[-1]
 
-    # Month-by-month coverage of the live period: a FedInvest file (our noise) or not.
+    # Period-by-period coverage of the live period: a FedInvest file (our noise) or not.
     ours = res["ours"]
     ours_live = ours[(ours.index >= inc) & (ours.index <= data_date)]
-    months = []
-    for m in pd.period_range(inc.to_period("M"), data_date.to_period("M"), freq="M"):
-        in_m = ours_live[ours_live.index.to_period("M") == m]
-        month_over = m < data_date.to_period("M")
-        if len(in_m):
-            d = in_m.index[-1]
-            tr = signals["trade_date"].get(d)
-            months.append({"month": str(m), "status": "file", "signal_date": ds(d), "files_in_month": int(len(in_m)),
-                           "noise_bp": r4(signals.loc[d, "noise_bp"]), "z": r4(signals.loc[d, "z"]),
-                           "trade_date": ds(tr) if pd.notna(tr) else None, "source": in_m["source"].iloc[-1]})
-        else:
-            months.append({"month": str(m), "status": "missing" if month_over else "open",
-                           "signal_date": None, "note": "no FedInvest file: no rebalance, previous weight held"
-                           if month_over else "month not over and no file yet"})
-    n_file = sum(m["status"] == "file" for m in months)
-    n_missing = sum(m["status"] == "missing" for m in months)
+    weekly = cfg["schedule"] == "weekly"
+    unit = "week" if weekly else "month"
+    periods = []
+    if weekly:
+        sd = pd.DatetimeIndex(strategy.schedule(res["rets"].index)["signal_date"])
+        sd = sd[(sd >= inc) & (sd <= data_date)]
+        for d in sd:
+            if d in signals.index and d in ours_live.index:
+                tr = signals["trade_date"].get(d)
+                periods.append({"week": ds(d), "status": "file", "signal_date": ds(d),
+                                "noise_bp": r4(signals.loc[d, "noise_bp"]),
+                                "z": None if pd.isna(signals.loc[d, "z"]) else r4(signals.loc[d, "z"]),
+                                "trade_date": ds(tr) if pd.notna(tr) else None, "source": ours_live.loc[d, "source"]})
+            else:
+                periods.append({"week": ds(d), "status": "missing", "signal_date": None,
+                                "note": "no FedInvest file: no rebalance, previous weight held"})
+    else:
+        for m in pd.period_range(inc.to_period("M"), data_date.to_period("M"), freq="M"):
+            in_m = ours_live[ours_live.index.to_period("M") == m]
+            month_over = m < data_date.to_period("M")
+            if len(in_m):
+                d = in_m.index[-1]
+                tr = signals["trade_date"].get(d)
+                periods.append({"month": str(m), "status": "file", "signal_date": ds(d), "files_in_month": int(len(in_m)),
+                                "noise_bp": r4(signals.loc[d, "noise_bp"]), "z": r4(signals.loc[d, "z"]),
+                                "trade_date": ds(tr) if pd.notna(tr) else None, "source": in_m["source"].iloc[-1]})
+            else:
+                periods.append({"month": str(m), "status": "missing" if month_over else "open",
+                                "signal_date": None, "note": "no FedInvest file: no rebalance, previous weight held"
+                                if month_over else "month not over and no file yet"})
+    n_file = sum(m["status"] == "file" for m in periods)
+    n_missing = sum(m["status"] == "missing" for m in periods)
     coverage = {
-        "schedule": "monthly",
-        "months": len(months),
-        "months_with_file": n_file,
-        "months_missing": n_missing,
-        "months_open": len(months) - n_file - n_missing,
-        "monthly": months,
+        "schedule": cfg["schedule"],
+        f"{unit}s": len(periods),
+        f"{unit}s_with_file": n_file,
+        f"{unit}s_missing": n_missing,
+        f"{unit}s_open": len(periods) - n_file - n_missing,
+        "weekly" if weekly else "monthly": periods,
         "daily_files_in_live_period": int(len(ours_live)),
         "noise_sources": sorted({re.sub(r"/securityprice_.*", "/", s) for s in ours_live["source"]}),
         "splice": {"authors_through": cfg["splice"]["authors_through"], "ours_from": cfg["splice"]["ours_from"],
@@ -263,14 +281,16 @@ def build_state(cfg: dict, as_of: str, recompute_noise: bool = False, log=print)
     }
     ret_p = last["portfolio"] / live["portfolio"].iloc[0] - 1
     ret_m = last["market"] / live["market"].iloc[0] - 1
-    have = ", ".join(m["month"] for m in months if m["status"] == "file") or "none"
-    gone = ", ".join(m["month"] for m in months if m["status"] == "missing") or "none"
-    note = (f"Real output of final/agent/daily_run.py (T11), not a stub. Monthly schedule. Months with a "
-            f"FedInvest file (a real signal): {have}. Months with no file (no rebalance, weight held): {gone}. "
+    key = unit
+    have = ", ".join(m[key] for m in periods if m["status"] == "file") or "none"
+    gone = ", ".join(m[key] for m in periods if m["status"] == "missing") or "none"
+    note = (f"Real output of final/agent/daily_run.py (T11), not a stub. {cfg['schedule'].capitalize()} schedule. "
+            f"{unit.capitalize()}s with a FedInvest file (a real signal): {have}. "
+            f"{unit.capitalize()}s with no file (no rebalance, weight held): {gone}. "
             f"The weight held from inception until the first 2026 signal comes from the authors' 2025-12-31 "
             f"noise. Splice offset {cfg['splice']['offset_bp']} bp "
             f"({'overlap ' + str(res['overlap']['overlap_days']) + ' days' if res['overlap']['overlap_days'] else 'no overlap measured yet'}). "
-            f"Results will be restated if missing months' files are added.")
+            f"Results will be restated if missing {unit}s' files are added.")
     state = {
         "note": note,
         "as_of": as_of,
@@ -278,10 +298,15 @@ def build_state(cfg: dict, as_of: str, recompute_noise: bool = False, log=print)
         "strategy": cfg["strategy"],
         "schedule": cfg["schedule"],
         "rule": {"name": cfg["strategy"], "w_market": "1 if z < k else 0", "k": cfg["k"],
-                 "window_months": cfg["window_months"], "schedule": cfg["schedule"],
-                 "timing": "signal = last FedInvest price date of each month (month-end trading day for the "
-                           "authors' series); z over the trailing 36 monthly samples; trade at the next trading "
-                           "day's close; a month with no file means no rebalance; w on day d earns day d+1's return",
+                 **({"window_weeks": cfg["window_weeks"]} if weekly else {"window_months": cfg["window_months"]}),
+                 "schedule": cfg["schedule"],
+                 "timing": (f"signal = Wednesday close (last trading day before it if a holiday); z over the trailing "
+                            f"{cfg['window_weeks']} weekly samples (1 year); trade at the next trading "
+                            f"day's close; a week with no file means no rebalance; w on day d earns day d+1's return")
+                           if weekly else
+                           ("signal = last FedInvest price date of each month (month-end trading day for the "
+                            "authors' series); z over the trailing 36 monthly samples; trade at the next trading "
+                            "day's close; a month with no file means no rebalance; w on day d earns day d+1's return"),
                  "cost_bp_per_unit_turnover": cfg["cost_bp_per_unit_turnover"],
                  "source": "final/backtest/strategy.py build_monthly, k frozen in final/backtest/train_choice.json"},
         "inception": {"date": cfg["inception"]["date"], "capital": cfg["inception"]["capital"]},
@@ -359,8 +384,9 @@ def run(argv=None, log=print) -> dict:
         f"signal {state['signal']['date']}: z {state['signal']['z']} (k {state['signal']['threshold']})")
     log(f"return to date: portfolio {state['performance']['portfolio_return']:.2%}, "
         f"market {state['performance']['market_return']:.2%}; trades {len(state['trades'])}")
-    log(f"coverage: {cov['months_with_file']}/{cov['months']} months with a FedInvest file, "
-        f"{cov['months_missing']} missing, {cov['months_open']} open")
+    u = "weeks" if cfg["schedule"] == "weekly" else "months"
+    log(f"coverage: {cov[u + '_with_file']}/{cov[u]} {u} with a FedInvest file, "
+        f"{cov[u + '_missing']} missing, {cov[u + '_open']} open")
 
     if args.upload:
         agent = ROOT / "final/agent"

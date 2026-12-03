@@ -1,17 +1,18 @@
 {
   "inception": {"date": "2026-01-02", "capital": 1000000},
   "strategy": "binary",
-  "schedule": "monthly",
+  "schedule": "weekly",
+  "window_weeks": 52,
   "window_months": 36,
   "k": 2.0,
-  "rule_source": "k is T8's frozen binary k (final/backtest/train_choice.json; daily_run refuses a different value); window_months = 36 stands in for W = 756 days. Signal, z and schedule: final/backtest/strategy.py build_monthly",
+  "rule_source": "k is T8's frozen binary k (final/backtest/train_choice.json; daily_run refuses a different value); window_weeks = 52 (1 year) is a deliberate post-hoc team choice, weaker than the frozen W = 756 (151 weeks) in the backtest: Sharpe 0.68 vs 0.86 in 2006-2025; see PLAN.md. Signal, z and schedule: final/backtest/strategy.py build_monthly (sampling=weekly)",
   "cost_bp_per_unit_turnover": 5.0,
   "charge_inception_trade": false,
   "splice": {
     "authors_through": "2025-12-31",
     "ours_from": "2026-01-02",
-    "offset_bp": 0.0,
-    "offset_note": "Added to our FedInvest noise before splicing (ours + offset_bp). 0 until T6 measures the level difference on overlapping days; daily_run reports the overlap it can see but never sets this itself."
+    "offset_bp": 0.28,
+    "offset_note": "Added to our FedInvest noise before splicing (ours + offset_bp). Measured in T6 (reports/t6_verification.md): median calm-period difference ours - authors = -0.28 bp over 228 overlapping dates 2008-2025, so +0.28 here. Set by hand; daily_run reports the overlap but never sets this itself."
   },
   "noise_sources": {
     "t5_csv": "final/data/processed/noise_fedinvest.csv",

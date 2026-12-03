@@ -45,6 +45,25 @@ export function validateState(state) {
   return state;
 }
 
+// The optional backtest.json: simulated history before the live start (see final/backtest/export_backtest.py).
+export function validateBacktest(bt) {
+  const fail = msg => { throw new Error(`backtest.json is invalid: ${msg}`); };
+  if (!bt || !Array.isArray(bt.signals) || !Array.isArray(bt.nav) || !Array.isArray(bt.trades)) fail('signals, nav and trades are required lists');
+  if (!bt.signals.length || !bt.nav.length) fail('signals and nav must not be empty');
+  for (const [name, rows] of [['signals', bt.signals], ['nav', bt.nav]]) {
+    let prev = '';
+    for (const row of rows) {
+      if (!isIsoDate(row?.date) || row.date <= prev) fail(`${name} dates must be ISO dates in increasing order`);
+      prev = row.date;
+    }
+  }
+  if (!bt.signals.every(r => [r.noise_bp, r.z, r.w_market].every(Number.isFinite))) fail('a signal row is malformed');
+  if (!bt.nav.every(r => [r.portfolio, r.market, r.rf].every(v => Number.isFinite(v) && v > 0))) fail('a nav row is malformed');
+  return bt;
+}
+
+const BACKTEST_LABEL = 'BACKTEST, not live: simulated with the authors\' noise series and the frozen weekly binary rule, gross of costs.';
+
 // ---------- helpers ----------
 
 const r4 = x => (x === null || !Number.isFinite(x) ? null : Math.round(x * 1e4) / 1e4);
@@ -77,8 +96,15 @@ function signalOn(state, date) {
   const history = state.signal_history ?? [];
   const first = history[0]?.date;
   if (!first || date < first) {
+    const bt = state.backtest?.signals ?? [];
+    if (bt.length && date >= bt[0].date) {
+      let b = bt[0];
+      for (const h of bt) { if (h.date <= date) b = h; else break; }
+      return { date: b.date, noise_bp: b.noise_bp, z: b.z, threshold: state.backtest.rule?.k ?? threshold,
+        source: 'backtest', backtest_w_market: b.w_market };
+    }
     throw new ToolError(first
-      ? `No signal before ${first}. Signal history covers ${first} to ${state.data_date}.`
+      ? `No signal before ${bt.length ? bt[0].date : first}. Signal history covers ${bt.length ? `${bt[0].date} (backtest) and ${first} (live)` : first} to ${state.data_date}.`
       : `This state.json has only the current signal (${state.data_date}); no history is available.`);
   }
   let row = history[0];
@@ -159,6 +185,11 @@ export function getSignal(state, { date } = {}) {
     threshold: sig.threshold,
     above_threshold: sig.z > sig.threshold,
     reading: reading(sig, state) + (sig.requested_after_data ? ` (${date} is after the latest data; this is the latest signal.)` : ''),
+    ...(sig.source === 'backtest' ? {
+      source: 'backtest',
+      backtest_w_market: sig.backtest_w_market,
+      note: `${BACKTEST_LABEL} backtest_w_market is the weight the rule held after that close.`,
+    } : {}),
   };
 }
 
@@ -166,6 +197,9 @@ export function decideAllocation(state, { date } = {}) {
   checkDate('date', date);
   const rule = ruleFor(state);
   const sig = signalOn(state, date);
+  if (sig.source === 'backtest') {
+    throw new ToolError(`${date} is in the backtest period (before the live start ${state.inception.date}). decide_allocation describes the live rule; use get_signal for the simulated signal and weight on that date.`);
+  }
   const target = rule.target(sig.z, sig.threshold);
   const current = holdingsOn(state, date ?? state.data_date);
   const monthly = isMonthly(state);
@@ -298,6 +332,20 @@ export function getHistory(state, { start, end } = {}) {
   const nav = state.nav.filter(r => r.date >= from && r.date <= to);
   const trades = state.trades.filter(t => t.date >= from && t.date <= to);
   const truncated = nav.length > MAX_HISTORY_ROWS;
+  let backtest = {};
+  const bt = state.backtest;
+  if (bt && from < state.inception.date) {
+    const btNav = bt.nav.filter(r => r.date >= from && r.date <= to);
+    const btTrades = bt.trades.filter(t => t.date >= from && t.date <= to);
+    const btTruncated = btNav.length > MAX_HISTORY_ROWS;
+    backtest = {
+      backtest_nav_rows: btNav.length,
+      backtest_nav: btTruncated ? btNav.slice(-MAX_HISTORY_ROWS) : btNav,
+      backtest_truncated: btTruncated,
+      backtest_trades: btTrades,
+      backtest_note: `${BACKTEST_LABEL} Starts at $${bt.capital.toLocaleString('en-US')} on ${bt.start}, separate from the live portfolio. Covers ${bt.start} to ${bt.end}.`,
+    };
+  }
   return {
     ...stamp(state),
     start: from,
@@ -306,6 +354,7 @@ export function getHistory(state, { start, end } = {}) {
     nav: truncated ? nav.slice(-MAX_HISTORY_ROWS) : nav,
     truncated,
     trades,
+    ...backtest,
     columns: 'nav rows hold the closing value in dollars of the portfolio, a market buy-and-hold and a T-bill (rf) account, all starting at the inception capital. trades: from_w and to_w are market weights, cost is in dollars.',
   };
 }

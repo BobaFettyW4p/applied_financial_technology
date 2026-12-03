@@ -7,8 +7,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { validateState } from '../src/portfolio.js';
-import { STATE_KEY } from '../src/poppy.js';
+import { validateBacktest, validateState } from '../src/portfolio.js';
+import { BACKTEST_KEY, STATE_KEY } from '../src/poppy.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const [mode, fileArg] = process.argv.slice(2);
@@ -28,4 +28,17 @@ if (mode === '--local') args.push('--persist-to', resolve(root, '.wrangler/state
 console.log(`Uploading ${file} (data_date ${state.data_date}${state.note ? ', STUB' : ''}) to ${mode === '--local' ? 'local R2' : 'Cloudflare R2'} as ${bucket}/${STATE_KEY}`);
 const result = spawnSync(process.execPath, args, { cwd: root, stdio: 'inherit' });
 if (result.error) throw result.error;
-process.exit(result.status ?? 1);
+if (result.status !== 0) process.exit(result.status ?? 1);
+
+// Optional: the labelled backtest history (python final/backtest/export_backtest.py writes it).
+const btFile = resolve(root, 'backtest.json');
+if (!fileArg && existsSync(btFile)) {
+  const bt = validateBacktest(JSON.parse(readFileSync(btFile, 'utf8')));
+  const btArgs = [wrangler, 'r2', 'object', 'put', `${bucket}/${BACKTEST_KEY}`,
+    '--file', btFile, '--content-type', 'application/json', mode];
+  if (mode === '--local') btArgs.push('--persist-to', resolve(root, '.wrangler/state'));
+  console.log(`Uploading ${btFile} (BACKTEST ${bt.start} to ${bt.end}) as ${bucket}/${BACKTEST_KEY}`);
+  const r2 = spawnSync(process.execPath, btArgs, { cwd: root, stdio: 'inherit' });
+  if (r2.error) throw r2.error;
+  process.exit(r2.status ?? 1);
+}

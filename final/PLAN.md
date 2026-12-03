@@ -54,6 +54,7 @@ returns in decimals.
 | `final/backtest/weights_<strategy>.csv` + `train_choice.json` | T8 | T9, T11 | `date,noise_bp,z,w_market` (`w_market` is the weight held over the next day) |
 | `final/backtest/results.json` | T9 | T12, T13 | `metrics[period][strategy][cost_bp]` (period: train/test/full; cost_bp: "0","1","5","10","20"), plus `significance_test`, `break_even_cost_bp`, `crisis_exclusion`, `grid`, `blocks_5y` |
 | `final/agent/state.json` | T11 (T10 writes a stub) | T10, T12 | see below |
+| `final/agent/backtest.json` (optional) | `final/backtest/export_backtest.py` | T10, T12 | `note, rule, start, end, capital, signals[{date,noise_bp,z,w_market}], nav[{date,portfolio,market,rf}], trades[{date,from_w,to_w,cost}]`; BACKTEST (authors' series, frozen weekly binary rule, gross of costs), served only for dates before `inception.date` and always labelled backtest |
 
 `state.json`:
 

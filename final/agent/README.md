@@ -21,6 +21,15 @@ prefers that file when it exists.
 **Storage.** A new R2 bucket, `noise-portfolio-data`, separate from assignment 5's
 `treasury-pricing-data`, on the same Cloudflare account. The object key is `state.json`.
 
+**Backtest history (optional).** `python final/backtest/export_backtest.py` writes
+`final/agent/backtest.json`: daily 2006-2025 signals (noise_bp, z, held weight), a simulated $1M
+portfolio vs market vs T-bills, and the 60 trades, from the authors' series and the frozen weekly
+binary rule (gross of costs). `npm run data:local|data:remote` uploads it to R2 as `backtest.json`
+when it exists. The Worker uses it only for dates before the live start: `get_signal(date)` returns it
+with `source: "backtest"`, `get_history(start before 2026-01-02)` adds `backtest_nav` and
+`backtest_trades` next to the live rows, and `decide_allocation` refuses backtest dates. Every such
+answer says BACKTEST, not live. A missing or invalid `backtest.json` is ignored.
+
 ## Tools
 
 | Tool | Answers |

@@ -2,6 +2,7 @@
 // entry module may export only handlers.
 
 export const STATE_KEY = 'state.json';
+export const BACKTEST_KEY = 'backtest.json'; // optional: simulated 2006-2025 history, labelled backtest
 export const MCP_PATH = '/mcp';
 export const ORGANIZATION_NAME = 'Noise-Timed Portfolio';
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);

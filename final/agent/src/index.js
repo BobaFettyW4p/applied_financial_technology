@@ -4,6 +4,7 @@
 // Signed-out access only: no issuer, no sign-in, no cookies. The Poppy-Session and Poppy-Version
 // headers are accepted and ignored, because no tool uses Session identity or state (spec 5.3, 7).
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
+import { renderDashboard } from './dashboard.js';
 import { createMcpServer } from './mcp.js';
 import { validateBacktest, validateState } from './portfolio.js';
 import { validateWhatIf, WHATIF_KEY } from './whatif.js';
@@ -89,11 +90,34 @@ export default {
       }
     }
 
+    if (url.pathname === '/dashboard') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return json({ error: 'method_not_allowed' }, 405, { allow: 'GET, HEAD' });
+      }
+      let state;
+      try {
+        state = await loadState(env);
+      } catch {
+        return json({ error: 'unavailable', error_description: 'The portfolio state could not be read.' }, 503);
+      }
+      const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
+      const response = new Response(request.method === 'HEAD' ? null : renderDashboard(state, nonce), {
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'public, max-age=300',
+          'x-content-type-options': 'nosniff',
+          'content-security-policy': `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'`,
+        },
+      });
+      return response;
+    }
+
     if (url.pathname === '/' && (request.method === 'GET' || request.method === 'HEAD')) {
       return json({
         service: ORGANIZATION_NAME,
         discovery: '/.well-known/poppy.json',
         mcp: MCP_PATH,
+        dashboard: '/dashboard',
         note: 'Agent-facing service. Connect an MCP client to the mcp path with the Streamable HTTP transport.',
       });
     }

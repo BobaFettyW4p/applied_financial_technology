@@ -52,7 +52,7 @@ returns in decimals.
 | `final/data/processed/noise_fedinvest.csv` | T5 | T6, T8, T11 | `date,noise_bp,n_fit,n_noise,n_filtered,b0,b1,b2,b3,tau1,tau2,price_field` |
 | `final/data/processed/returns.csv` | T7 | T8, T9, T11 | `date,rm,rf,source` |
 | `final/backtest/weights_<strategy>.csv` + `train_choice.json` | T8 | T9, T11 | `date,noise_bp,z,w_market` (`w_market` is the weight held over the next day) |
-| `final/backtest/results.json` | T9 | T12, T13 | metrics per strategy × cost level |
+| `final/backtest/results.json` | T9 | T12, T13 | `metrics[period][strategy][cost_bp]` (period: train/test/full; cost_bp: "0","1","5","10","20"), plus `significance_test`, `break_even_cost_bp`, `crisis_exclusion`, `grid`, `blocks_5y` |
 | `final/agent/state.json` | T11 (T10 writes a stub) | T10, T12 | see below |
 
 `state.json`:

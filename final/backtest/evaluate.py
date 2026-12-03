@@ -20,6 +20,10 @@ The Jobson-Korkie test with Memmel's (2003) correction is reimplemented here: th
 Formula: Memmel, C. (2003), "Performance hypothesis testing with the Sharpe ratio", Finance Letters
 1, 21-23, correcting Jobson & Korkie (1981), J. Finance 36(4).
 
+Monthly variant: `weights_{binary,linear}_monthly.csv`, written by
+`uv run python final/backtest/strategy.py --schedule monthly --out final/backtest` (T11's build_monthly,
+authors' series, frozen k, nothing re-tuned), is evaluated alongside the weekly rules.
+
 Run from the repo root:  uv run python final/backtest/evaluate.py
 """
 
@@ -45,14 +49,31 @@ REPORT_MD = ROOT / "final/reports/t9_evaluation.md"
 FIG_DIR = ROOT / "final/figures"
 
 ANN = 252
-RULES = ("binary", "linear", "change")
+WEEKLY = ("binary", "linear", "change")
+# monthly variant (T11's strategy.build_monthly): month-end signal, z over 36 monthly samples, frozen k,
+# trade at the next trading day's close. build_monthly supports the z-based rules only, so there is no
+# monthly `change` rule.
+MONTHLY = ("binary_monthly", "linear_monthly")
+RULES = WEEKLY + MONTHLY
 STRATS = ("buy_and_hold",) + RULES
+
+
+def base(s: str) -> str:
+    return s.removesuffix("_monthly")
+
+
+def is_monthly(s: str) -> bool:
+    return s.endswith("_monthly")
 COSTS_BP = (0, 1, 5, 10, 20)
 END = "2025-12-31"
 TEST = ("2006-01-01", END)
 BOOT_REPS = 5000
 BOOT_BLOCK = 20
 SEED = 20261202
+
+# crisis spells examined for exit / re-entry timing (wider than the exclusion windows)
+TIMING_WINDOWS = {"gfc_2008": ("2008-06-01", "2009-06-30"), "covid_2020": ("2020-01-15", "2020-06-30")}
+MARKET_BOTTOMS = {"gfc_2008": "2009-03-09", "covid_2020": "2020-03-23"}
 
 CRISES = {
     "oct_1987": ("1987-10-01", "1987-10-31"),
@@ -294,6 +315,55 @@ def grid_test(choice: dict, rets: pd.DataFrame, pers: dict) -> list[dict]:
     return out
 
 
+def market_drawdown(rets: pd.DataFrame) -> pd.Series:
+    """Market drawdown from its running peak at each close (wealth from rm, since the data start)."""
+    return drawdown(rets["rm"])
+
+
+def out_spells(w: pd.Series, start: str, end: str) -> list[tuple[pd.Timestamp, pd.Timestamp | None, float]]:
+    """Spells with w < 1 that overlap [start, end]: (exit trade date, re-entry trade date, min w).
+
+    Dates are trade dates: the weight changes at that close (row d's w is held over d+1)."""
+    w = w.loc[:END]
+    out = (w < 1 - 1e-12).astype(int)
+    chg = out.diff().fillna(0)
+    exits = list(w.index[chg > 0])
+    entries = list(w.index[chg < 0])
+    spells = []
+    for x in exits:
+        nxt = [e for e in entries if e > x]
+        e = nxt[0] if nxt else None
+        if x <= pd.Timestamp(end) and (e is None or e >= pd.Timestamp(start)):
+            spells.append((x, e, float(w.loc[x:e].iloc[:-1].min() if e is not None else w.loc[x:].min())))
+    return spells
+
+
+def crisis_timing(W: dict, rets: pd.DataFrame) -> dict:
+    mdd = market_drawdown(rets)
+    wealth = (1 + rets["rm"]).cumprod()
+    out = {}
+    for crisis, (lo, hi) in TIMING_WINDOWS.items():
+        bottom = pd.Timestamp(MARKET_BOTTOMS[crisis])
+        out[crisis] = {"window": [lo, hi], "market_bottom": MARKET_BOTTOMS[crisis],
+                       "market_dd_at_bottom": float(mdd.loc[bottom]), "spells": {}}
+        for s in RULES:
+            rows = []
+            for x, e, wmin in out_spells(W[s], lo, hi):
+                row = {"exit": x.strftime("%Y-%m-%d"), "market_dd_at_exit": float(mdd.loc[x]),
+                       "exit_after_bottom": bool(x > bottom), "min_w": wmin,
+                       "reentry": e.strftime("%Y-%m-%d") if e is not None else None}
+                if e is not None:
+                    row["market_dd_at_reentry"] = float(mdd.loc[e])
+                    row["reentry_after_bottom"] = bool(e > bottom)
+                    # market return earned (or avoided) while out: closes x -> e
+                    row["market_return_while_out"] = float(wealth.loc[e] / wealth.loc[x] - 1)
+                    row["rf_return_while_out"] = float((1 + rets["rf"].loc[x:e].iloc[1:]).prod() - 1)
+                    row["trading_days_out"] = int(len(rets.loc[x:e]) - 1)
+                rows.append(row)
+            out[crisis]["spells"][s] = rows
+    return out
+
+
 # --------------------------------------------------------------------------------- figures
 
 
@@ -310,8 +380,19 @@ def _style(ax):
 def label_of(rule: str, choice: dict) -> str:
     if rule == "buy_and_hold":
         return "buy and hold"
-    p = choice["chosen"][rule]["params"]
-    return f"{rule} (" + ", ".join(f"{k}={v:g}" for k, v in p.items()) + ")"
+    p = choice["chosen"][base(rule)]["params"]
+    if is_monthly(rule):
+        p = {k: v for k, v in p.items() if k != "W"}
+        return f"{base(rule)} monthly (" + ", ".join(f"{k}={v:g}" for k, v in p.items()) + ", 36 mo)"
+    return f"{rule} weekly (" + ", ".join(f"{k}={v:g}" for k, v in p.items()) + ")"
+
+
+def color(s: str) -> str:
+    return COLORS[base(s)]
+
+
+def lstyle(s: str) -> str:
+    return "--" if is_monthly(s) else "-"
 
 
 def make_figures(W: dict, rets: pd.DataFrame, choice: dict, res: dict, grid: list[dict]) -> dict:
@@ -323,22 +404,19 @@ def make_figures(W: dict, rets: pd.DataFrame, choice: dict, res: dict, grid: lis
     a, b = TEST
     paths = {}
 
-    # equity curves (log), gross solid, 5 bp dashed
+    # equity curves (log), gross; weekly solid, monthly dashed (5 bp curves are visually identical)
     fig, ax = plt.subplots(figsize=(10, 5.2))
     for s in STRATS:
-        for c, ls in ((0, "-"), (5, "--")):
-            if s == "buy_and_hold" and c:
-                continue
-            r = portfolio_returns(W[s], rets, c).loc[a:b]
-            eq = (1 + r["rp"]).cumprod()
-            lab = label_of(s, choice) + ("" if s == "buy_and_hold" else (", gross" if c == 0 else ", 5 bp"))
-            ax.plot(eq.index, eq, color=COLORS[s], lw=2 if c == 0 else 1.2, ls=ls, label=lab)
+        r = portfolio_returns(W[s], rets).loc[a:b]
+        eq = (1 + r["rp"]).cumprod()
+        ax.plot(eq.index, eq, color=color(s), lw=2 if not is_monthly(s) else 1.4, ls=lstyle(s),
+                label=label_of(s, choice))
     ax.set_yscale("log")
     for lo, hi in (CRISES["gfc_2008"], CRISES["covid_2020"]):
         ax.axvspan(pd.Timestamp(lo), pd.Timestamp(hi), color="#efefef", zorder=0)
     _style(ax)
     ax.set_ylabel("Growth of $1 (log scale)", color=INK2)
-    ax.set_title("Test period 2006-2025: growth of $1 (shaded: Sep 2008-Feb 2009, Mar-Apr 2020)",
+    ax.set_title("Test period 2006-2025: growth of $1, gross (shaded: Sep 2008-Feb 2009, Mar-Apr 2020)",
                  color=INK, fontsize=11, loc="left")
     ax.legend(frameon=False, fontsize=8, ncol=2, loc="upper left")
     fig.tight_layout()
@@ -349,11 +427,15 @@ def make_figures(W: dict, rets: pd.DataFrame, choice: dict, res: dict, grid: lis
     # drawdowns, small multiples (one per rule, buy and hold as reference in each)
     fig, axes = plt.subplots(3, 1, figsize=(10, 7), sharex=True, sharey=True)
     bh_dd = drawdown(portfolio_returns(W["buy_and_hold"], rets).loc[a:b, "rp"])
-    for ax, s in zip(axes, RULES):
-        dd = drawdown(portfolio_returns(W[s], rets).loc[a:b, "rp"])
+    for ax, s in zip(axes, WEEKLY):
         ax.fill_between(bh_dd.index, bh_dd * 100, 0, color=COLORS["buy_and_hold"], alpha=0.18, lw=0,
                         label="buy and hold")
-        ax.plot(dd.index, dd * 100, color=COLORS[s], lw=1.5, label=label_of(s, choice) + ", gross")
+        for v in (s, s + "_monthly"):
+            if v not in W:
+                continue
+            dd = drawdown(portfolio_returns(W[v], rets).loc[a:b, "rp"])
+            ax.plot(dd.index, dd * 100, color=color(v), lw=1.5 if v == s else 1.1, ls=lstyle(v),
+                    label=label_of(v, choice) + ", gross")
         _style(ax)
         ax.set_ylabel("Drawdown (%)", color=INK2, fontsize=9)
         ax.legend(frameon=False, fontsize=8, loc="lower right")
@@ -364,12 +446,13 @@ def make_figures(W: dict, rets: pd.DataFrame, choice: dict, res: dict, grid: lis
     plt.close(fig)
 
     # net Sharpe vs cost (test)
-    fig, ax = plt.subplots(figsize=(8, 4.6))
+    fig, ax = plt.subplots(figsize=(10.5, 4.6))
     bh = res["metrics"]["test"]["buy_and_hold"]["0"]["sharpe"]
     ax.axhline(bh, color=COLORS["buy_and_hold"], lw=2, label=f"buy and hold ({bh:.2f})")
     for s in RULES:
         ys = [res["metrics"]["test"][s][str(c)]["sharpe"] for c in COSTS_BP]
-        ax.plot(COSTS_BP, ys, color=COLORS[s], lw=2, marker="o", ms=6, label=label_of(s, choice))
+        ax.plot(COSTS_BP, ys, color=color(s), lw=2, ls=lstyle(s), marker="o" if not is_monthly(s) else "s",
+                ms=6, label=label_of(s, choice))
     ax.axvspan(1, 5, color="#efefef", zorder=0)
     ax.text(3, ax.get_ylim()[1] - 0.01, "realistic ETF\nswitch cost", ha="center", va="top",
             fontsize=8, color=INK2)
@@ -378,7 +461,7 @@ def make_figures(W: dict, rets: pd.DataFrame, choice: dict, res: dict, grid: lis
     ax.set_xlabel("Cost per unit of weight traded (bp)", color=INK2)
     ax.set_ylabel("Test Sharpe (2006-2025)", color=INK2)
     ax.set_title("Net Sharpe vs transaction cost, test period", color=INK, fontsize=11, loc="left")
-    ax.legend(frameon=False, fontsize=8)
+    ax.legend(frameon=False, fontsize=8, loc="center left", bbox_to_anchor=(1.0, 0.5))
     fig.tight_layout()
     paths["cost"] = FIG_DIR / "t9_sharpe_vs_cost.png"
     fig.savefig(paths["cost"], dpi=150)
@@ -414,7 +497,7 @@ def make_figures(W: dict, rets: pd.DataFrame, choice: dict, res: dict, grid: lis
         chosen = g["params"] == choice["chosen"][s]["params"]
         ax2.scatter(g["train_sharpe"], g["test_sharpe"], s=90 if chosen else 40, color=COLORS[s],
                     edgecolor=INK if chosen else "white", lw=1.5, zorder=3)
-    for s in RULES:
+    for s in WEEKLY:
         ax2.scatter([], [], color=COLORS[s], s=40, label=s)
     ax2.scatter([], [], color="white", edgecolor=INK, s=90, label="chosen (ringed)")
     ax2.axvline(bh_tr, color=COLORS["buy_and_hold"], lw=1.5, ls="--")
@@ -423,7 +506,7 @@ def make_figures(W: dict, rets: pd.DataFrame, choice: dict, res: dict, grid: lis
     ax2.set_xlabel("Train Sharpe (1990-2005)", color=INK2)
     ax2.set_ylabel("Test Sharpe (2006-2025)", color=INK2)
     rho = stats.spearmanr([g["train_sharpe"] for g in grid], [g["test_sharpe"] for g in grid])[0]
-    ax2.set_title(f"All 21 settings: train vs test (Spearman {rho:+.2f})", color=INK, fontsize=10,
+    ax2.set_title(f"All 21 weekly settings: train vs test (Spearman {rho:+.2f})", color=INK, fontsize=10,
                   loc="left")
     ax2.legend(frameon=False, fontsize=8, loc="lower right")
     fig.tight_layout()
@@ -508,6 +591,9 @@ def evaluate() -> dict:
     oct87 = {s: float(W[s].loc["1987-09-30":"1987-10-30"].min()) for s in STRATS}
     excl["oct_1987_min_weight"] = oct87
 
+    # crisis timing: out-of-market spells around 2008-09 and 2020
+    timing = crisis_timing(W, rets)
+
     # 4b: grid
     grid = grid_test(choice, rets, pers)
     tr = [g["train_sharpe"] for g in grid]
@@ -523,7 +609,7 @@ def evaluate() -> dict:
         "test_sharpe_ex_crises_median": float(np.median([g["test_sharpe_ex_crises"] for g in grid])),
         "chosen_test_rank": {s: 1 + sum(g["test_sharpe"] > next(x["test_sharpe"] for x in grid
                                          if x["rule"] == s and x["params"] == choice["chosen"][s]["params"])
-                                         for g in grid) for s in RULES},
+                                         for g in grid) for s in WEEKLY},
         "test_sharpe_min": float(min(te)), "test_sharpe_median": float(np.median(te)),
         "test_sharpe_max": float(max(te)),
     }
@@ -544,7 +630,14 @@ def evaluate() -> dict:
         "inputs": {"returns": "final/data/processed/returns.csv",
                    "weights": {s: f"final/backtest/weights_{s}.csv" for s in STRATS},
                    "choice": "final/backtest/train_choice.json"},
-        "chosen_params": {s: choice["chosen"][s]["params"] for s in RULES},
+        "chosen_params": {s: ({k: v for k, v in choice["chosen"][base(s)]["params"].items() if k != "W"}
+                              | {"window_months": S.MONTHLY_WINDOW} if is_monthly(s)
+                              else choice["chosen"][s]["params"]) for s in RULES},
+        "monthly_note": ("monthly variant from strategy.build_monthly (T11): signal at each month's last noise "
+                         "observation, z over the trailing 36 monthly samples (sample sd, full window), frozen k "
+                         "(linear: frozen k1, k2; its weekly W = 252 is replaced by 36 months), trade at the next "
+                         "trading day's close. No monthly `change` rule: build_monthly supports z-based rules only."),
+        "crisis_timing": timing,
         "periods": pers,
         "accounting": ("r_p(d) = w(d-1) rm(d) + (1-w(d-1)) rf(d) - c |w(d)-w(d-1)|; w(d) is held over d+1, "
                        "cost charged on the trade day; Sharpe/Sortino use daily excess returns x sqrt(252); "
@@ -593,7 +686,9 @@ def report(res: dict) -> str:
     w = L.append
 
     def name(s):
-        return "buy and hold" if s == "buy_and_hold" else s
+        if s == "buy_and_hold":
+            return "buy and hold"
+        return f"{base(s)} monthly" if is_monthly(s) else f"{s} weekly"
 
     def main_table(pname, cost):
         w("| Strategy | Ann. return | Vol | Sharpe | Sortino | Max DD | Calmar | Alpha (ann.) | NW t | Beta "
@@ -622,7 +717,10 @@ def report(res: dict) -> str:
     w("Reproduce: `uv run python final/backtest/evaluate.py` (a few seconds; the bootstrap uses a fixed seed).")
     w("")
     w("Frozen rules from T8 (not re-chosen here): binary " + str(ch["binary"]) + ", linear " + str(ch["linear"])
-      + ", change " + str(ch["change"]) + ".")
+      + ", change " + str(ch["change"]) + ". Monthly variant (T11's `build_monthly`, same frozen k, z over 36 "
+      "month-end samples, trade at the next trading day's close): binary " + str(ch["binary_monthly"]) + ", linear "
+      + str(ch["linear_monthly"]) + ". There is no monthly `change` rule: `build_monthly` supports only the "
+      "z-based rules. The monthly linear rule uses 36 months in place of its weekly W = 252 days.")
     w("")
 
     # verdict first
@@ -637,12 +735,12 @@ def report(res: dict) -> str:
     w("")
     jl, jc = sig["linear"]["0"], sig["change"]["0"]
     pj = jb['jobson_korkie_memmel']['p_two_sided']
-    w(f"- **Only the binary rule is (barely) significant, and only nominally.** Its Jobson–Korkie–Memmel "
+    w(f"- **Only the weekly binary rule is (barely) significant, and only nominally.** Its Jobson–Korkie–Memmel "
       f"p-value is {num(pj, 3)}, the block-bootstrap 95% CI for the Sharpe difference is "
       f"[{num(jb['stationary_bootstrap']['ci95'][0])}, {num(jb['stationary_bootstrap']['ci95'][1])}] "
       f"(bootstrap p = {num(jb['stationary_bootstrap']['p_two_sided'], 3)}) and its alpha has NW t = "
-      f"{num(jb['alpha_t_nw'])}. With three rules tested, a Bonferroni adjustment puts the JK p at "
-      f"{num(min(1.0, 3 * pj), 2)}. Linear (JK p {num(jl['jobson_korkie_memmel']['p_two_sided'], 2)}) and change "
+      f"{num(jb['alpha_t_nw'])}. With three weekly rules tested, a Bonferroni adjustment puts the JK p at "
+      f"{num(min(1.0, 3 * pj), 2)} ({num(min(1.0, 5 * pj), 2)} counting the two monthly variants too). Linear (JK p {num(jl['jobson_korkie_memmel']['p_two_sided'], 2)}) and change "
       f"(JK p {num(jc['jobson_korkie_memmel']['p_two_sided'], 2)}) are not significant.")
     w(f"- **The edge rests on two episodes.** Hold the market through Sep 2008–Feb 2009 and Mar–Apr 2020 and "
       f"the test Sharpes fall to {num(both['binary']['0']['sharpe'])} (binary), {num(both['linear']['0']['sharpe'])} "
@@ -656,6 +754,28 @@ def report(res: dict) -> str:
       f"none of the 21 grid settings beat it. Across the grid, train and test Sharpes are "
       f"{'negatively' if gs['spearman_train_test'] < 0 else 'weakly'} rank-correlated (Spearman "
       f"{num(gs['spearman_train_test'])}), so the in-sample choice told us little about out-of-sample results.")
+    bm, bm5 = M["test"]["binary_monthly"]["0"], M["test"]["binary_monthly"]["5"]
+    jm = sig["binary_monthly"]["0"]
+    exm = ex["gfc_2008"]["test"]["binary_monthly"]["0"]
+    ctm = res["crisis_timing"]
+    g_m = [sp for sp in ctm["gfc_2008"]["spells"]["binary_monthly"] if sp["exit"] >= "2008-06-01"]
+    w(f"- **The monthly schedule (the one the live portfolio runs) rests on one episode, not two.** Binary "
+      f"monthly has a test Sharpe of {num(bm['sharpe'])} (alpha {pct(bm['alpha_ann'], 2)}, NW t "
+      f"{num(bm['alpha_t_nw'])}), JK–Memmel p = {num(jm['jobson_korkie_memmel']['p_two_sided'], 3)}, bootstrap "
+      f"95% CI [{num(jm['stationary_bootstrap']['ci95'][0])}, {num(jm['stationary_bootstrap']['ci95'][1])}], "
+      f"bootstrap p = {num(jm['stationary_bootstrap']['p_two_sided'], 3)}: not significant at 5%. "
+      "It never left the market in 2020: the noise spike started and ended inside March, "
+      "so the month-end samples (Feb 28, z = 0.96; Mar 31, z = 1.44, after the Fed's Treasury purchases had "
+      f"pulled noise back down) both missed it, and its max drawdown is {pct(bm['max_dd'])}. All of its edge is "
+      f"2008: it was out from {g_m[0]['exit']} to {g_m[0]['reentry']} (market {pct(g_m[0]['market_return_while_out'])} "
+      f"over that stretch), re-entering a week before the 2009-03-09 bottom. Hold the market over Sep 2008–Feb 2009 "
+      f"and its Sharpe is {num(exm['sharpe'])} (p {num(exm['jk_p'], 2)}). In training it was worse than weekly "
+      f"(Sharpe {num(M['train']['binary_monthly']['0']['sharpe'])}, against {num(M['train']['binary']['0']['sharpe'])} "
+      f"weekly and {num(M['train']['buy_and_hold']['0']['sharpe'])} for buy and hold). Monthly linear does better "
+      f"than weekly linear in the test ({num(M['test']['linear_monthly']['0']['sharpe'])}, JK p "
+      f"{num(sig['linear_monthly']['0']['jobson_korkie_memmel']['p_two_sided'], 2)}) for the same reason: it was "
+      f"out for most of Dec 2007–Mar 2009. Without that, it scores "
+      f"{num(ex['gfc_2008']['test']['linear_monthly']['0']['sharpe'])}.")
     w("")
     w("**Do transaction fees hurt too much?** No, not at realistic costs. The rules trade rarely "
       f"(binary: {tb['n_switches']} switches in 20 years, turnover {num(tb['turnover_ann'], 1)}× a year), so "
@@ -663,11 +783,83 @@ def report(res: dict) -> str:
       f"The test break-even costs (where the rule's Sharpe falls to buy and hold's) are "
       f"{fmt_be(be['test']['binary'])} for binary, {fmt_be(be['test']['linear'])} for linear and "
       f"{fmt_be(be['test']['change'])} for change, all far above the 1–5 bp it costs to switch a broad ETF "
-      "into a T-bill ETF. Costs are not the problem; the problem is that the gross edge is thin evidence.")
+      "into a T-bill ETF. The monthly schedule trades even less "
+      f"({bm['n_switches']} switches, turnover {num(bm['turnover_ann'], 1)}× a year; Sharpe {num(bm['sharpe'])} → "
+      f"{num(bm5['sharpe'])} at 5 bp; break-even {fmt_be(be['test']['binary_monthly'])}). "
+      "Costs are not the problem; the problem is that the gross edge is thin evidence.")
     w("")
-    w("Bottom line: the signal behaved like a crisis hedge that worked twice (2008, 2020), cheaply. "
-      "That is consistent with the Hu–Pan–Wang liquidity story, but with two events and a negative training "
-      "record we can't distinguish skill from luck, and we would not claim the rule beats the market.")
+    w("Bottom line: the weekly signal behaved like a crisis hedge that worked twice (2008, 2020), cheaply. "
+      "The monthly version, which is what the live portfolio runs, caught only 2008 and missed the 2020 crash "
+      "entirely, because a month-end sample cannot see a spike that lasts three weeks. "
+      "This is consistent with the Hu–Pan–Wang liquidity story, but with one or two events and a negative "
+      "training record we can't distinguish skill from luck, and we would not claim either version beats the market.")
+    w("")
+
+    w("## Weekly vs monthly schedule (test period 2006–2025)")
+    w("")
+    w("| Rule | Schedule | Sharpe | Sharpe 5 bp | Alpha (NW t) | Max DD | % in mkt | Switches | Turnover/yr "
+      "| JK p | Bootstrap 95% CI | Bootstrap p | Break-even | Sharpe ex-2008 | Sharpe ex-2008 & 2020 |")
+    w("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    m0 = M["test"]["buy_and_hold"]["0"]
+    w(f"| buy and hold | - | {num(m0['sharpe'])} | {num(m0['sharpe'])} | - | {pct(m0['max_dd'])} | 100.0% | 0 | 0 "
+      "| - | - | - | - | " + num(m0['sharpe']) + " | " + num(m0['sharpe']) + " |")
+    for r_ in ("binary", "linear", "change"):
+        for s_ in (r_, r_ + "_monthly"):
+            if s_ not in M["test"]:
+                w(f"| {r_} | monthly | not available (`build_monthly` has no `change` rule) |"
+                  + " |" * 14)
+                continue
+            m, m5, g = M["test"][s_]["0"], M["test"][s_]["5"], sig[s_]["0"]
+            w(f"| {r_} | {'monthly' if is_monthly(s_) else 'weekly'} | {num(m['sharpe'])} | {num(m5['sharpe'])} | "
+              f"{pct(m['alpha_ann'], 2)} ({num(m['alpha_t_nw'])}) | {pct(m['max_dd'])} | {pct(m['pct_in_market'])} | "
+              f"{m['n_switches']} | {num(m['turnover_ann'], 2)} | {num(g['jobson_korkie_memmel']['p_two_sided'], 3)} | "
+              f"[{num(g['stationary_bootstrap']['ci95'][0])}, {num(g['stationary_bootstrap']['ci95'][1])}] | "
+              f"{num(g['stationary_bootstrap']['p_two_sided'], 3)} | {fmt_be(be['test'][s_])} | "
+              f"{num(ex['gfc_2008']['test'][s_]['0']['sharpe'])} | {num(both[s_]['0']['sharpe'])} |")
+    w("")
+    w("\"ex-2008\" holds the market over 2008-09-01 → 2009-02-28; \"ex-2008 & 2020\" also over 2020-03-01 → "
+      "2020-04-30 (crisis exclusion, below).")
+    w("")
+    w("### Exit and re-entry around the two crises")
+    w("")
+    w("Dates are trade dates (the weight changes at that day's close). Market drawdown is the market's "
+      "decline from its running peak at that close. \"Market while out\" is the market return from the exit "
+      "close to the re-entry close, i.e. what the rule avoided (negative) or missed (positive). Only spells that "
+      "overlap Sep 2008–Mar 2009 or Feb–Apr 2020 are shown. Market bottoms: 2009-03-09 (drawdown "
+      f"{pct(res['crisis_timing']['gfc_2008']['market_dd_at_bottom'])}) and 2020-03-23 "
+      f"({pct(res['crisis_timing']['covid_2020']['market_dd_at_bottom'])}).")
+    w("")
+    w("| Crisis | Rule | Schedule | Exit | Mkt DD at exit | Re-entry | Mkt DD at re-entry | Market while out "
+      "| Exit vs bottom | Re-entry vs bottom |")
+    w("|---|---|---|---|---|---|---|---|---|---|")
+    core = {"gfc_2008": ("2008-09-01", "2009-03-31"), "covid_2020": ("2020-02-15", "2020-04-30")}
+    for crisis, (clo, chi) in core.items():
+        ct = res["crisis_timing"][crisis]
+        for s_ in ("binary", "binary_monthly", "linear", "linear_monthly", "change"):
+            sps = [sp for sp in ct["spells"][s_] if sp["exit"] <= chi and (sp["reentry"] or "9999") >= clo]
+            sched = "monthly" if is_monthly(s_) else "weekly"
+            if not sps:
+                w(f"| {crisis} | {base(s_)} | {sched} | no exit | | | | | | |")
+            for sp in sps:
+                w(f"| {crisis} | {base(s_)} | {sched} | {sp['exit']} | {pct(sp['market_dd_at_exit'])} | "
+                  f"{sp['reentry']} | {pct(sp.get('market_dd_at_reentry'))} | "
+                  f"{pct(sp.get('market_return_while_out'))} | {'after' if sp['exit_after_bottom'] else 'before'} | "
+                  f"{'after' if sp.get('reentry_after_bottom') else 'before'} |")
+    w("")
+    w("What the month-end schedule does:")
+    w("")
+    w("- **2020: no exit at all.** Daily noise crossed the weekly trigger in early March, peaked at 4.43 bp on "
+      "2020-03-18 and was back to 1.98 bp by 2020-03-31. The February and March month-end samples gave z = 0.96 "
+      "and 1.44, below k = 2. So the monthly rule neither exited before the 2020-03-23 bottom nor after it. "
+      "It simply held the market through the −34% drawdown. A month-end exit *after* the bottom never happened "
+      "here, but only because the spike had already faded by Mar 31.")
+    w("- **2008–09: an earlier exit and a lucky re-entry.** Month-end noise had been elevated since late 2007 "
+      "(z > 2 at most month-ends from Nov 2007 on). The monthly rule was out Dec 2007–May 2008 and again from "
+      "2008-07-01, eleven weeks before the weekly rule, until 2009-03-02, when the February month-end z dropped "
+      "to 1.75. That re-entry came five trading days before the 2009-03-09 bottom, at a market drawdown of −53%. "
+      "The weekly rule re-entered on 2009-02-19, also before the bottom.")
+    w("- Neither schedule exited after a market bottom in these two episodes. The monthly schedule's risk is "
+      "missing a short crisis completely, not exiting late.")
     w("")
 
     for pname, title in (("test", "Test period"), ("train", "Training period"), ("full", "Full period")):
@@ -752,20 +944,23 @@ def report(res: dict) -> str:
     w("Gross Sharpe; rows are scenarios, columns strategies. The JK–Memmel p is for the rule vs (unmodified) "
       "buy and hold. Forcing w = 1 changes only the rules, since buy and hold is already fully invested.")
     w("")
-    w("| Scenario | Period | buy and hold | binary | linear | change | JK p (binary) |")
-    w("|---|---|---|---|---|---|---|")
+    w("| Scenario | Period | " + " | ".join(name(x) for x in STRATS) + " | JK p (binary weekly) "
+      "| JK p (binary monthly) |")
+    w("|---|---|" + "---|" * (len(STRATS) + 2))
     for pname in ("test", "train", "full"):
-        w(f"| none | {pname} | {num(M[pname]['buy_and_hold']['0']['sharpe'])} | {num(M[pname]['binary']['0']['sharpe'])} | "
-          f"{num(M[pname]['linear']['0']['sharpe'])} | {num(M[pname]['change']['0']['sharpe'])} | "
-          f"{num(sig['binary']['0']['jobson_korkie_memmel']['p_two_sided'], 3) if pname == 'test' else ''} |")
+        w(f"| none | {pname} | " + " | ".join(num(M[pname][x]['0']['sharpe']) for x in STRATS) + " | "
+          + (num(sig['binary']['0']['jobson_korkie_memmel']['p_two_sided'], 3) if pname == 'test' else '') + " | "
+          + (num(sig['binary_monthly']['0']['jobson_korkie_memmel']['p_two_sided'], 3) if pname == 'test' else '')
+          + " |")
     for scen in ("gfc_2008", "covid_2020", "gfc_2008+covid_2020", "ltcm_1998"):
         for pname in ("test", "train", "full"):
             if pname not in ex[scen]:
                 continue
             r = ex[scen][pname]
             jkp = num(r["binary"]["0"].get("jk_p"), 3) if pname == "test" else ""
-            w(f"| {scen} | {pname} | {num(r['buy_and_hold']['0']['sharpe'])} | {num(r['binary']['0']['sharpe'])} | "
-              f"{num(r['linear']['0']['sharpe'])} | {num(r['change']['0']['sharpe'])} | {jkp} |")
+            jkm = num(r["binary_monthly"]["0"].get("jk_p"), 3) if pname == "test" else ""
+            w(f"| {scen} | {pname} | " + " | ".join(num(r[x]['0']['sharpe']) for x in STRATS)
+              + f" | {jkp} | {jkm} |")
     w("")
     w(f"Oct 1987 is not in any scored period (scoring starts 1990-02-02) and every rule is in warm-up then "
       f"(minimum weight in Oct 1987: {', '.join(f'{k} {v:g}' for k, v in ex['oct_1987_min_weight'].items())}), "
@@ -803,20 +998,24 @@ def report(res: dict) -> str:
     w("")
     w("### (c) Sharpe by 5-year block (gross; switches in brackets)")
     w("")
-    w("| Block | buy and hold | binary | linear | change |")
-    w("|---|---|---|---|---|")
+    w("| Block | " + " | ".join(name(x) for x in STRATS) + " |")
+    w("|---|" + "---|" * len(STRATS))
     for bl in res["blocks_5y"]:
         w(f"| {bl['start'][:4] if bl['start'] != '1990-02-02' else '1990-02'}–{bl['end'][:4]} | "
-          f"{num(bl['buy_and_hold'])} | {num(bl['binary'])} ({bl['binary_switches']}) | "
-          f"{num(bl['linear'])} ({bl['linear_switches']}) | {num(bl['change'])} ({bl['change_switches']}) |")
+          f"{num(bl['buy_and_hold'])} | "
+          + " | ".join(f"{num(bl[x])} ({bl[x + '_switches']})" for x in RULES) + " |")
     w("")
     wins = [f"{bl['start'][:4]}–{bl['end'][:4]}" for bl in res["blocks_5y"]
             if bl["binary"] > bl["buy_and_hold"] + 0.005]
     ties = [f"{bl['start'][:4]}–{bl['end'][:4]}" for bl in res["blocks_5y"]
             if abs(bl["binary"] - bl["buy_and_hold"]) <= 0.005]
-    w(f"The binary rule beats buy and hold in {len(wins)} of {len(res['blocks_5y'])} blocks ({', '.join(wins)}), "
-      f"ties in {len(ties)} ({', '.join(ties)}; it did not trade) and loses in the rest. "
+    w(f"The weekly binary rule beats buy and hold in {len(wins)} of {len(res['blocks_5y'])} blocks "
+      f"({', '.join(wins)}), ties in {len(ties)} ({', '.join(ties)}; it did not trade) and loses in the rest. "
       "The two big wins are the blocks containing 2008 and 2020; 2021–2025 is a smaller win.")
+    mw = [f"{bl['start'][:4]}–{bl['end'][:4]}" for bl in res["blocks_5y"]
+          if bl["binary_monthly"] > bl["buy_and_hold"] + 0.005]
+    w(f"The monthly binary rule beats buy and hold only in {', '.join(mw)}; elsewhere it roughly ties or "
+      "trails slightly (it rarely trades), and it clearly loses in 1996–2000.")
     w("")
     w("## Figures")
     w("")

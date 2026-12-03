@@ -153,3 +153,41 @@ def test_force_market_covers_return_days():
     assert (r["w"] == 1.0).all()
     r_all = E.portfolio_returns(wf, rets)
     assert (r_all.drop(r.index)["w"] == 0.0).all()
+
+
+# monthly path -------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("rule", ["binary", "linear"])
+def test_monthly_weights_match_frozen_build_monthly(rule):
+    """The committed monthly weights are T11's build_monthly on the authors' series with T8's frozen
+    k (no re-tuning), and the weight changes only on the trading day after a month-end signal."""
+    S = E.S
+    choice = E.load_choice()
+    params = {k: v for k, v in choice["chosen"][rule]["params"].items() if k != "W"}
+    rets = S.load_returns()
+    noise = S.load_noise()
+    cal = rets.index[rets.index <= noise.index[-1] + pd.offsets.MonthEnd(0)]
+    fresh = S.build_monthly(rule, params, noise, cal, S.MONTHLY_WINDOW)["w_market"].loc[:E.END]
+    w = E.load_weights(f"{rule}_monthly")
+    np.testing.assert_allclose(w.to_numpy(), fresh.to_numpy(), atol=1e-6)
+    assert (w.index == fresh.index).all()
+    # trades only on the first trading day of a month (the day after the month's last trading day)
+    changed = w.index[w.diff().abs() > 1e-12]
+    prev = pd.Series(w.index[:-1], index=w.index[1:]).reindex(changed)
+    assert len(changed) > 0
+    assert all(p.to_period("M") != d.to_period("M") for d, p in prev.items())
+
+
+def test_monthly_strategy_in_evaluation():
+    W = {s: E.load_weights(s) for s in ("buy_and_hold", "binary", "binary_monthly")}
+    rets = E.load_returns()
+    timing = E.crisis_timing(W | {"linear": W["binary"], "change": W["binary"],
+                                  "linear_monthly": W["binary_monthly"]}, rets)
+    # month-end samples miss the March 2020 spike; the weekly rule exits on 2020-03-05
+    assert timing["covid_2020"]["spells"]["binary_monthly"] == []
+    assert [sp["exit"] for sp in timing["covid_2020"]["spells"]["binary"]] == ["2020-03-05"]
+    # 5 bp cost on the monthly rule equals 5 bp x total |dw|
+    r0 = E.portfolio_returns(W["binary_monthly"], rets, 0)
+    r5 = E.portfolio_returns(W["binary_monthly"], rets, 5)
+    assert (r0["rp"] - r5["rp"]).sum() == pytest.approx(5e-4 * r0["trade"].sum())

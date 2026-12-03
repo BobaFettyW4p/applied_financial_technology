@@ -1,0 +1,3 @@
+__pycache__/
+# per-day engine output: rebuild with `uv run python -m final.noise.build_series` (~90 s)
+data/processed/noise_days/

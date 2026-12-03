@@ -214,7 +214,9 @@ export function decideAllocation(state, { date } = {}) {
     signalDay = lastTradingDayOfMonth(month);
     tradeDay = nextTradingDay(signalDay);
   } else {
-    isSignalDay = weekday(sig.date) === 3 && isTradingDay(sig.date);
+    // The signal is "today's" only when it is dated at the reference day; an older Wednesday signal means
+    // the next one is the following Wednesday (possibly the data date itself, pending its prices).
+    isSignalDay = weekday(sig.date) === 3 && isTradingDay(sig.date) && sig.date >= (date ?? state.data_date);
     signalDay = isSignalDay ? sig.date : nextWednesday(sig.date);
     tradeDay = tradeDateForSignal(signalDay);
   }

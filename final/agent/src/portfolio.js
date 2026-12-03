@@ -1,6 +1,6 @@
 // Pure functions behind the MCP tools. Each takes the parsed state.json (PLAN.md contract) and
 // returns a plain object that always carries as_of and data_date.
-import { isIsoDate, isTradingDay, nextWednesday, tradeDateForSignal, weekday } from './calendar.js';
+import { addDays, isIsoDate, isTradingDay, nextTradingDay, nextWednesday, tradeDateForSignal, weekday } from './calendar.js';
 
 export const TRADING_DAYS_PER_YEAR = 252;
 
@@ -64,12 +64,15 @@ function checkDate(name, value) {
 // The signal on `date` (the latest observation on or before it), or the current one.
 function signalOn(state, date) {
   const threshold = state.signal.threshold;
+  // A monthly state's current signal is dated by its own `date` (the month's FedInvest file), which
+  // can be before data_date; a weekly/daily state's current signal is dated data_date.
+  const current = state.signal.date ?? state.data_date;
   if (!date || date >= state.data_date) {
     if (date && date > state.data_date) {
       // Asking about the future: answer with the latest data and say so.
-      return { date: state.data_date, noise_bp: state.signal.noise_bp, z: state.signal.z, threshold, requested_after_data: true };
+      return { date: current, noise_bp: state.signal.noise_bp, z: state.signal.z, threshold, requested_after_data: true };
     }
-    return { date: state.data_date, noise_bp: state.signal.noise_bp, z: state.signal.z, threshold };
+    return { date: current, noise_bp: state.signal.noise_bp, z: state.signal.z, threshold };
   }
   const history = state.signal_history ?? [];
   const first = history[0]?.date;
@@ -92,12 +95,24 @@ function holdingsOn(state, date) {
   return trades.length ? trades[0].from_w : state.w_market;
 }
 
-const RULES = {
+const WEEKLY_TEXT = 'Signal at Wednesday close, trade at Thursday close (next trading day if Thursday is a holiday).';
+const MONTHLY_TEXT = 'Monthly: the signal is read on the last FedInvest price date of each month (z over the trailing 36 monthly samples) and traded at the next trading day\'s close; a month with no price file means no rebalance.';
+
+// `stressed(z, k)` is true when the rule holds T-bills. The two rules differ only at z == k.
+export const RULES = {
+  // T8's frozen rule (final/backtest/strategy.py): w = 1 if z < k else 0, so z == k means T-bills.
+  binary: {
+    text: 'binary: hold the market (w_market = 1) when the noise z-score is below the threshold k; hold T-bills (w_market = 0) when z is at or above it.',
+    stressed: (z, k) => z >= k,
+    words: ['at or above', 'below'],
+  },
   binary_z: {
-    text: 'binary_z: hold the market (w_market = 1) when the noise z-score is at or below the threshold; hold T-bills (w_market = 0) when z is above it. Signal at Wednesday close, trade at Thursday close (next trading day if Thursday is a holiday).',
-    target: (z, threshold) => (z > threshold ? 0 : 1),
+    text: 'binary_z: hold the market (w_market = 1) when the noise z-score is at or below the threshold; hold T-bills (w_market = 0) when z is above it.',
+    stressed: (z, k) => z > k,
+    words: ['above', 'at or below'],
   },
 };
+for (const rule of Object.values(RULES)) rule.target = (z, k) => (rule.stressed(z, k) ? 0 : 1);
 
 function ruleFor(state) {
   const rule = RULES[state.strategy];
@@ -105,9 +120,25 @@ function ruleFor(state) {
   return rule;
 }
 
-function reading(sig) {
-  const level = sig.z > sig.threshold
-    ? 'above the threshold: Treasury market illiquidity is elevated (stress), which the rule treats as a signal to hold T-bills'
+const isMonthly = state => state.schedule === 'monthly' || state.rule?.schedule === 'monthly';
+
+function lastTradingDayOfMonth(month) { // month = 'YYYY-MM'
+  const [y, m] = month.split('-').map(Number);
+  let d = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  while (!isTradingDay(d)) d = addDays(d, -1);
+  return d;
+}
+
+function monthAfter(date) {
+  const [y, m] = date.split('-').map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+}
+
+function reading(sig, state) {
+  const rule = RULES[state?.strategy];
+  const stressed = rule ? rule.stressed(sig.z, sig.threshold) : sig.z > sig.threshold;
+  const level = stressed
+    ? `${rule ? rule.words[0] : 'above'} the threshold: Treasury market illiquidity is elevated (stress), which the rule treats as a signal to hold T-bills`
     : sig.z > 0
       ? 'above its average but below the threshold, so liquidity is normal enough to hold the stock market'
       : 'below its average: Treasury markets are calm and liquid, so the rule holds the stock market';
@@ -127,7 +158,7 @@ export function getSignal(state, { date } = {}) {
     z: sig.z,
     threshold: sig.threshold,
     above_threshold: sig.z > sig.threshold,
-    reading: reading(sig) + (sig.requested_after_data ? ` (${date} is after the latest data; this is the latest signal.)` : ''),
+    reading: reading(sig, state) + (sig.requested_after_data ? ` (${date} is after the latest data; this is the latest signal.)` : ''),
   };
 }
 
@@ -137,15 +168,31 @@ export function decideAllocation(state, { date } = {}) {
   const sig = signalOn(state, date);
   const target = rule.target(sig.z, sig.threshold);
   const current = holdingsOn(state, date ?? state.data_date);
-  const isSignalDay = weekday(sig.date) === 3 && isTradingDay(sig.date);
-  const signalDay = isSignalDay ? sig.date : nextWednesday(sig.date);
-  const cmp = sig.z > sig.threshold ? 'above' : 'at or below';
+  const monthly = isMonthly(state);
+  let isSignalDay, signalDay, tradeDay;
+  if (monthly) {
+    // The current signal is the latest month's file; the next one is expected at the end of the
+    // month after it (or of the month asked about, if later). Shown: that month's last trading day.
+    const ref = date ?? state.data_date;
+    isSignalDay = Boolean(date) && sig.date === date;
+    let month = monthAfter(sig.date);
+    if (ref.slice(0, 7) > month) month = ref.slice(0, 7);
+    signalDay = lastTradingDayOfMonth(month);
+    tradeDay = nextTradingDay(signalDay);
+  } else {
+    isSignalDay = weekday(sig.date) === 3 && isTradingDay(sig.date);
+    signalDay = isSignalDay ? sig.date : nextWednesday(sig.date);
+    tradeDay = tradeDateForSignal(signalDay);
+  }
+  const stressed = rule.stressed(sig.z, sig.threshold);
+  const cmp = rule.words[stressed ? 0 : 1];
   return {
     ...stamp(state),
     requested_date: date ?? null,
     signal_date: sig.date,
     strategy: state.strategy,
-    rule: rule.text,
+    schedule: monthly ? 'monthly' : 'weekly',
+    rule: `${rule.text} ${monthly ? MONTHLY_TEXT : WEEKLY_TEXT}`,
     target_w_market: target,
     target_w_rf: 1 - target,
     current_w_market: current,
@@ -155,7 +202,8 @@ export function decideAllocation(state, { date } = {}) {
       (target === current ? ' That matches current holdings, so no trade is needed.' : ` Current holdings are w_market = ${current}, so a rebalance would trade.`),
     is_signal_day: isSignalDay,
     next_signal_date: signalDay,
-    trade_date_for_that_signal: tradeDateForSignal(signalDay),
+    trade_date_for_that_signal: tradeDay,
+    ...(monthly ? { next_signal_note: 'Estimate: the monthly signal is the last FedInvest price date of the month, shown here as the month\'s last trading day.' } : {}),
     executes_trades: false,
     note: 'This tool only reports what the frozen rule says. It does not trade; a separate daily job executes rebalances on the schedule above.',
   };

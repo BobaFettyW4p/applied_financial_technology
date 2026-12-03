@@ -22,6 +22,11 @@ Run from the repo root:
     uv run python final/backtest/strategy.py                    # weights from frozen choice (trains if none)
     uv run python final/backtest/strategy.py --retrain          # redo the 1987-2005 grid
     uv run python final/backtest/strategy.py --noise other.csv --out some/dir
+    uv run python final/backtest/strategy.py --schedule monthly --out some/dir   # monthly variant (T11)
+
+Monthly variant (`build_monthly`, used by the live run in final/agent/daily_run.py): signal at the
+last noise observation of each month, z over the trailing 36 monthly samples, frozen k, trade at
+the next trading day's close. See the "monthly variant" section below.
 """
 
 from __future__ import annotations
@@ -160,6 +165,96 @@ def build(rule: str, params: dict, noise_aligned: pd.Series) -> pd.DataFrame:
     target, z = target_weight(rule, params, noise_aligned)
     w = scheduled_weights(target)
     return pd.DataFrame({"noise_bp": noise_aligned, "z": z, "w_market": w})
+
+
+# ---------------------------------------------------------------------------- monthly variant
+#
+# For the live period the FedInvest download is one file per month, so the live rule (T11) is a
+# monthly version of the frozen rules. Nothing is re-tuned: k (or k1, k2) is T8's frozen value and the
+# 36-month window stands in for W = 756 trading days.
+#   signal date: the last noise observation date in each calendar month (for the authors' daily series,
+#                the month's last trading day; live, the date of that month's last FedInvest file)
+#   z:           over the monthly samples only, trailing `window_months` observations incl. the current
+#                one, sample sd, min periods = window. Months with no observation are skipped, not filled.
+#   trade date:  the first calendar (trading) day strictly after the signal date; the weight is held
+#                until the next trade. A month with no observation means no rebalance that month.
+
+MONTHLY_WINDOW = 36
+
+
+def monthly_signals(noise_obs: pd.Series, window_months: int = MONTHLY_WINDOW) -> pd.DataFrame:
+    """One row per month with an observation: index = signal date, columns noise_bp, z."""
+    s = noise_obs.dropna().sort_index()
+    s = s[~s.index.duplicated(keep="last")]
+    last = s.groupby(s.index.to_period("M")).tail(1)
+    roll = last.rolling(window_months, min_periods=window_months)
+    z = (last - roll.mean()) / roll.std(ddof=1)
+    return pd.DataFrame({"noise_bp": last, "z": z})
+
+
+def target_from_z(rule: str, params: dict, z: pd.Series) -> pd.Series:
+    """Target market weight from z for the z-based rules (NaN where z is undefined)."""
+    if rule == "buy_and_hold":
+        return pd.Series(1.0, index=z.index)
+    if rule == "binary":
+        w = (z < params["k"]).astype(float)
+    elif rule == "linear":
+        k1, k2 = params["k1"], params["k2"]
+        w = ((k2 - z) / (k2 - k1)).clip(0.0, 1.0)
+    else:
+        raise ValueError(f"rule {rule!r} has no monthly variant (z-based rules only)")
+    return w.where(z.notna())
+
+
+def monthly_schedule(signal_dates: pd.DatetimeIndex, calendar: pd.DatetimeIndex) -> pd.DataFrame:
+    """signal_date -> trade_date (first calendar day strictly after it). Signals with no later
+    calendar day yet are dropped (not traded yet)."""
+    cal = pd.DatetimeIndex(calendar).sort_values()
+    sig = pd.DatetimeIndex(signal_dates).sort_values()
+    pos = cal.searchsorted(sig, side="right")
+    ok = pos < len(cal)
+    df = pd.DataFrame({"signal_date": sig[ok], "trade_date": cal[pos[ok]]})
+    return df.drop_duplicates("trade_date", keep="last").reset_index(drop=True)
+
+
+def build_monthly(rule: str, params: dict, noise_obs: pd.Series, calendar: pd.DatetimeIndex,
+                  window_months: int = MONTHLY_WINDOW) -> pd.DataFrame:
+    """Daily frame on the calendar (from the first observation): the latest monthly signal known at
+    each close (signal_date, noise_bp, z) and w_market, the weight held over the next day. Before
+    the signal has a full window the strategy holds the market (w = 1), as in the weekly version."""
+    sig = monthly_signals(noise_obs, window_months)
+    target = target_from_z(rule, params, sig["z"])
+    cal = pd.DatetimeIndex(calendar).sort_values()
+    cal = cal[cal >= sig.index[0]]
+    sched = monthly_schedule(sig.index, cal)
+    w = pd.Series(np.nan, index=cal)
+    w.loc[pd.DatetimeIndex(sched["trade_date"])] = target.reindex(sched["signal_date"]).fillna(1.0).to_numpy()
+    w.iloc[0] = 1.0 if np.isnan(w.iloc[0]) else w.iloc[0]
+    s = sig.rename_axis("signal_date").reset_index()
+    known = pd.merge_asof(pd.DataFrame({"date": cal}), s.assign(date=s["signal_date"]),
+                          on="date", direction="backward").set_index("date")
+    return pd.DataFrame({"signal_date": known["signal_date"], "noise_bp": known["noise_bp"],
+                         "z": known["z"], "w_market": w.ffill()})
+
+
+def write_monthly(noise_obs: pd.Series, calendar: pd.DatetimeIndex, choice: dict, out_dir: Path,
+                  window_months: int = MONTHLY_WINDOW) -> dict[str, pd.DataFrame]:
+    """Monthly variant of the frozen z-based rules (k from `choice`, W replaced by window_months).
+    Writes weights_<rule>_monthly.csv with columns date,signal_date,noise_bp,z,w_market."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cal = calendar[calendar <= noise_obs.index[-1] + pd.offsets.MonthEnd(0)]
+    frames = {"buy_and_hold": build_monthly("buy_and_hold", {}, noise_obs, cal, window_months)}
+    for rule in ("binary", "linear"):
+        p = {k: v for k, v in choice["chosen"][rule]["params"].items() if k != "W"}
+        frames[rule] = build_monthly(rule, p, noise_obs, cal, window_months)
+    for name, df in frames.items():
+        o = df.reset_index()
+        o.columns = ["date", "signal_date", "noise_bp", "z", "w_market"]
+        for c in ("date", "signal_date"):
+            o[c] = o[c].dt.strftime("%Y-%m-%d")
+        o.to_csv(out_dir / f"weights_{name}_monthly.csv", index=False, float_format="%.6f")
+    print(f"wrote monthly weights ({window_months}-month window) for {list(frames)} to {out_dir}")
+    return frames
 
 
 # ---------------------------------------------------------------------------- performance
@@ -320,10 +415,18 @@ def main(argv=None) -> None:
     ap.add_argument("--choice", type=Path, default=OUT_DIR / "train_choice.json")
     ap.add_argument("--retrain", action="store_true", help="recompute the 1987-2005 grid and overwrite --choice")
     ap.add_argument("--preview", action="store_true", help="print the train/test preview table and save the figure")
+    ap.add_argument("--schedule", choices=("weekly", "monthly"), default="weekly",
+                    help="monthly: frozen k, z on month-end samples over --window-months; writes "
+                         "weights_<rule>_monthly.csv (no training, no preview)")
+    ap.add_argument("--window-months", type=int, default=MONTHLY_WINDOW)
     args = ap.parse_args(argv)
 
     rets = load_returns(args.returns)
-    noise = align_noise(load_noise(args.noise), rets.index)
+    if args.schedule == "monthly":
+        write_monthly(load_noise(args.noise), rets.index, json.loads(args.choice.read_text()), args.out,
+                      args.window_months)
+        return
+    noise =align_noise(load_noise(args.noise), rets.index)
 
     if args.retrain or not args.choice.exists():
         choice = train(noise, rets)

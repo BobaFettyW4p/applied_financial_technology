@@ -26,14 +26,25 @@ prefers that file when it exists.
 | Tool | Answers |
 |---|---|
 | `get_signal(date?)` | noise_bp, z, threshold and a one-line reading, latest or on/before `date` |
-| `decide_allocation(date?)` | target `w_market`/`w_rf` from the frozen `binary_z` rule, the reason, whether it differs from holdings, next signal and trade dates. It never trades |
+| `decide_allocation(date?)` | target `w_market`/`w_rf` from the frozen rule named by `state.strategy` (`binary` live, `binary_z` stub), the reason, whether it differs from holdings, next signal and trade dates. It never trades |
 | `get_current_allocation()` | weights, last rebalance, last trade, portfolio value |
 | `get_return_to_date(since?)` | cumulative and annualized return, annualized vol, Sharpe (vs rf), max drawdown for portfolio, market and rf |
 | `get_history(start?, end?)` | the nav rows and trades between two dates |
 
-Every answer includes `as_of` and `data_date`. The `binary_z` rule is: w_market = 0 when
-z > threshold, else 1; signal at Wednesday close, trade at Thursday close (next trading day if
-that is a holiday). `get_signal(date)` and `decide_allocation(date)` for past dates use the
+Every answer includes `as_of` and `data_date`. Two rules are known (`RULES` in
+`src/portfolio.js`), picked by `state.strategy`:
+
+- `binary` (T8's frozen rule, used by the real `state.json`): w_market = 1 if z < k, else 0, so
+  z == k means T-bills, exactly as in `final/backtest/strategy.py`.
+- `binary_z` (the stub's): w_market = 0 when z > threshold, else 1.
+
+The schedule follows `state.schedule`: `monthly` (the live portfolio; signal at the month's last
+FedInvest price date, trade at the next trading day's close) or weekly by default (signal at
+Wednesday close, trade at Thursday close, next trading day if that is a holiday).
+
+**Daily job (T11).** `uv run python final/agent/daily_run.py` (from the repo root) updates
+`state.json`; `--backfill 2026-01-02` rebuilds it from inception and `--upload local` then runs
+`npm run data:local`. See `final/reports/t11_daily_run.md`. `get_signal(date)` and `decide_allocation(date)` for past dates use the
 optional `signal_history` list in `state.json` (see `final/PLAN.md`).
 
 ## Local development

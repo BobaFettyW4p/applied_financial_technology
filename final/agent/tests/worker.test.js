@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import worker from '../src/index.js';
 import { buildPoppy } from '../src/poppy.js';
 import { TOOLS } from '../src/mcp.js';
 import {
-  decideAllocation, getCurrentAllocation, getHistory, getReturnToDate, getSignal, validateState,
+  RULES, decideAllocation, getCurrentAllocation, getHistory, getReturnToDate, getSignal, validateState,
 } from '../src/portfolio.js';
 import { isTradingDay, tradeDateForSignal } from '../src/calendar.js';
 
@@ -283,4 +283,60 @@ test('MCP errors: bad arguments, missing state, GET without SSE', async () => {
   const get = await worker.fetch(new Request('https://a.example/mcp', { headers: { accept: 'text/event-stream' } }), envWith());
   assert.equal(get.status, 405);
   assert.equal(get.headers.get('allow'), 'POST');
+});
+
+// ---------- T8's `binary` rule and the real state.json (T11) ----------
+
+test('binary rule matches T8 (w = 1 if z < k else 0), including z == k', () => {
+  const { binary, binary_z } = RULES;
+  assert.equal(binary.target(1.99, 2.0), 1);
+  assert.equal(binary.target(2.0, 2.0), 0, 'T8: z == k is not < k, so T-bills');
+  assert.equal(binary.target(2.01, 2.0), 0);
+  assert.equal(binary_z.target(2.0, 2.0), 1, 'binary_z keeps its own convention at z == k');
+  const s = structuredClone(state);
+  s.strategy = 'binary';
+  s.signal = { ...s.signal, z: 1.5 }; // threshold 1.5: at the boundary
+  const out = decideAllocation(s);
+  assert.equal(out.target_w_market, 0);
+  assert.match(out.reason, /at or above the threshold 1\.50/);
+  assert.match(getSignal(s).reading, /at or above the threshold/);
+});
+
+const realPath = new URL('../state.json', import.meta.url);
+const real = existsSync(realPath) ? JSON.parse(readFileSync(realPath)) : null;
+
+test('real state.json (T11 daily_run) is valid and every tool answers on it', { skip: !real && 'no final/agent/state.json' }, () => {
+  assert.doesNotThrow(() => validateState(real));
+  assert.equal(real.strategy, 'binary');
+  assert.equal(real.schedule, 'monthly');
+  assert.doesNotMatch(real.note, /SYNTHETIC/);
+  assert.deepEqual(real.inception, { date: '2026-01-02', capital: 1000000 });
+  assert.equal(real.nav[0].date, '2026-01-02');
+  assert.equal(real.nav.at(-1).date, real.data_date);
+  assert.ok(real.nav.every(r => isTradingDay(r.date)), 'nav has only NYSE trading days');
+  // Each signal's trade follows the rule; actual trades are on a signal's trade date.
+  for (const h of real.signal_history) {
+    assert.equal(h.w_target, RULES.binary.target(h.z, real.signal.threshold));
+    if (h.trade_date) assert.ok(h.trade_date > h.date && isTradingDay(h.trade_date));
+  }
+  for (const t of real.trades) {
+    const sig = real.signal_history.find(h => h.trade_date === t.date);
+    assert.ok(sig, `trade on ${t.date} has a signal`);
+    assert.equal(t.to_w, sig.w_target);
+  }
+  const sig = getSignal(real);
+  assert.equal(sig.signal_date, real.signal.date);
+  const dec = decideAllocation(real);
+  assert.equal(dec.schedule, 'monthly');
+  assert.equal(dec.target_w_market, real.signal.w_target);
+  assert.ok(dec.next_signal_date > real.signal.date && isTradingDay(dec.next_signal_date));
+  assert.ok(dec.trade_date_for_that_signal > dec.next_signal_date);
+  // A date inside a month with no file answers with the latest earlier signal.
+  const mid = decideAllocation(real, { date: '2026-03-15' });
+  assert.ok(mid.signal_date <= '2026-03-15');
+  assert.equal(getCurrentAllocation(real).w_market, real.w_market);
+  const ret = getReturnToDate(real);
+  assert.ok(Math.abs(ret.portfolio.cumulative_return - real.performance.portfolio_return) < 1e-5);
+  assert.ok(Math.abs(ret.market.cumulative_return - real.performance.market_return) < 1e-5);
+  assert.equal(getHistory(real).nav_rows, real.nav.length);
 });

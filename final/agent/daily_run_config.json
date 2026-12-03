@@ -1,0 +1,25 @@
+{
+  "inception": {"date": "2026-01-02", "capital": 1000000},
+  "strategy": "binary",
+  "schedule": "monthly",
+  "window_months": 36,
+  "k": 2.0,
+  "rule_source": "k is T8's frozen binary k (final/backtest/train_choice.json; daily_run refuses a different value); window_months = 36 stands in for W = 756 days. Signal, z and schedule: final/backtest/strategy.py build_monthly",
+  "cost_bp_per_unit_turnover": 5.0,
+  "charge_inception_trade": false,
+  "splice": {
+    "authors_through": "2025-12-31",
+    "ours_from": "2026-01-02",
+    "offset_bp": 0.0,
+    "offset_note": "Added to our FedInvest noise before splicing (ours + offset_bp). 0 until T6 measures the level difference on overlapping days; daily_run reports the overlap it can see but never sets this itself."
+  },
+  "noise_sources": {
+    "t5_csv": "final/data/processed/noise_fedinvest.csv",
+    "price_dirs": ["final/data/raw/fedinvest", "assignment_5/data/raw/history"],
+    "cache": "final/agent/data/noise_live.csv",
+    "price_field": "mid"
+  },
+  "returns_csv": "final/data/processed/returns.csv",
+  "authors_csv": "final/data/processed/noise_authors.csv",
+  "state_path": "final/agent/state.json"
+}

@@ -1,0 +1,251 @@
+date,rows,status,note
+2008-05-30,220,ok,month-end; type and maturity blank
+2008-06-30,222,ok,month-end; type and maturity blank
+2008-07-31,226,ok,month-end; type and maturity blank
+2008-08-29,227,ok,month-end; type and maturity blank
+2008-09-30,228,ok,month-end
+2008-10-31,231,ok,month-end
+2008-11-28,232,ok,month-end
+2008-12-31,235,ok,month-end
+2009-01-30,235,ok,month-end
+2009-02-27,237,ok,month-end
+2009-03-31,241,ok,month-end
+2009-04-30,243,ok,month-end
+2009-05-29,242,ok,month-end
+2009-06-30,245,ok,month-end
+2009-07-31,250,ok,month-end
+2009-08-31,252,ok,month-end
+2009-09-30,254,ok,month-end
+2009-10-30,253,ok,month-end
+2009-11-30,257,ok,month-end
+2009-12-31,256,ok,month-end
+2010-01-29,255,ok,month-end
+2010-02-26,258,ok,month-end
+2010-03-31,262,ok,month-end
+2010-04-30,264,ok,month-end
+2010-05-28,265,ok,month-end fallback (2010-05-31 had no data)
+2010-05-31,265,error,1 maturities on/before date
+2010-06-30,269,ok,month-end
+2010-07-30,271,ok,month-end
+2010-08-31,276,ok,month-end
+2010-09-30,278,ok,month-end
+2010-10-29,278,ok,month-end
+2010-11-30,284,ok,month-end
+2010-12-31,285,ok,month-end
+2011-01-31,287,ok,month-end
+2011-02-28,292,ok,month-end
+2011-03-31,294,ok,month-end
+2011-04-29,294,ok,month-end
+2011-05-31,299,ok,month-end
+2011-06-30,302,ok,month-end
+2011-07-29,305,ok,month-end
+2011-08-31,308,ok,month-end
+2011-09-30,310,ok,month-end
+2011-10-31,312,ok,month-end
+2011-11-30,315,ok,month-end
+2011-12-30,314,ok,month-end
+2012-01-31,316,ok,month-end
+2012-02-29,319,ok,month-end
+2012-03-30,319,ok,month-end
+2012-04-30,321,ok,month-end
+2012-05-31,325,ok,month-end
+2012-06-29,325,ok,month-end
+2012-07-31,327,ok,month-end
+2012-08-31,330,ok,month-end
+2012-09-28,329,ok,month-end
+2012-10-31,331,ok,month-end
+2012-11-30,334,ok,month-end
+2012-12-31,333,ok,month-end
+2013-01-31,335,ok,month-end
+2013-02-28,338,ok,month-end
+2013-03-28,339,ok,month-end fallback (2013-03-29 had no data)
+2013-03-29,0,empty,no data on page
+2013-04-30,340,ok,month-end
+2013-05-31,343,ok,month-end
+2013-06-28,343,ok,month-end
+2013-07-31,345,ok,month-end
+2013-08-30,346,ok,month-end
+2013-09-30,346,ok,month-end
+2013-10-31,346,ok,month-end
+2013-11-29,347,ok,month-end
+2013-12-31,349,ok,month-end
+2014-01-31,350,ok,month-end
+2014-02-28,353,ok,month-end
+2014-03-31,354,ok,month-end
+2014-04-30,355,ok,month-end
+2014-05-30,357,ok,month-end
+2014-06-30,359,ok,month-end
+2014-07-31,360,ok,month-end
+2014-08-29,361,ok,month-end
+2014-09-30,363,ok,month-end
+2014-10-31,363,ok,month-end
+2014-11-28,368,ok,month-end
+2014-12-31,370,ok,month-end
+2015-01-30,370,ok,month-end
+2015-02-27,373,ok,month-end
+2015-03-31,375,ok,month-end
+2015-04-30,378,ok,month-end
+2015-05-29,379,ok,month-end
+2015-06-30,380,ok,month-end
+2015-07-31,382,ok,month-end
+2015-08-31,382,ok,month-end
+2015-09-30,382,ok,month-end
+2015-10-30,382,ok,month-end
+2015-11-30,383,ok,month-end
+2015-12-31,384,ok,month-end
+2016-01-29,384,ok,month-end
+2016-02-29,385,ok,month-end
+2016-03-31,386,ok,month-end
+2016-04-29,386,ok,month-end
+2016-05-31,386,ok,month-end
+2016-06-30,386,ok,month-end
+2016-07-29,386,ok,month-end
+2016-08-31,387,ok,month-end
+2016-09-30,386,ok,month-end
+2016-10-31,386,ok,month-end
+2016-11-30,386,ok,month-end
+2016-12-30,386,ok,month-end
+2017-01-31,386,ok,month-end
+2017-02-28,389,ok,month-end
+2017-03-31,389,ok,month-end
+2017-04-28,389,ok,month-end
+2017-05-31,389,ok,month-end
+2017-06-30,389,ok,month-end
+2017-07-31,389,ok,month-end
+2017-08-31,389,ok,month-end
+2017-09-29,390,ok,month-end
+2017-10-31,391,ok,month-end
+2017-11-30,392,ok,month-end
+2017-12-29,391,ok,month-end
+2018-01-31,389,ok,month-end
+2018-02-28,392,ok,month-end
+2018-03-29,393,ok,month-end fallback (2018-03-30 had no data)
+2018-03-30,0,empty,no data on page
+2018-04-30,393,ok,month-end
+2018-05-31,393,ok,month-end
+2018-06-29,393,ok,month-end
+2018-07-31,393,ok,month-end
+2018-08-31,394,ok,month-end
+2018-09-28,394,ok,month-end
+2018-10-31,397,ok,month-end
+2018-11-30,402,ok,month-end
+2018-12-31,403,ok,month-end
+2019-01-31,404,ok,month-end
+2019-02-28,406,ok,month-end
+2019-03-29,405,ok,month-end
+2019-04-30,403,ok,month-end
+2019-05-31,403,ok,month-end
+2019-06-28,403,ok,month-end
+2019-07-31,403,ok,month-end
+2019-08-30,403,ok,month-end
+2019-09-30,402,ok,month-end
+2019-10-31,404,ok,month-end
+2019-11-29,404,ok,month-end
+2019-12-31,404,ok,month-end
+2020-01-31,405,ok,month-end
+2020-02-28,406,ok,month-end
+2020-03-16,405,ok,anchor test date
+2020-03-31,406,ok,month-end
+2020-04-30,415,ok,month-end
+2020-05-29,420,ok,month-end
+2020-06-30,421,ok,month-end
+2020-07-31,420,ok,month-end
+2020-08-31,421,ok,month-end
+2020-09-30,421,ok,month-end
+2020-10-30,422,ok,month-end
+2020-11-30,424,ok,month-end
+2020-12-31,425,ok,month-end
+2021-01-29,425,ok,month-end
+2021-02-26,425,ok,month-end
+2021-03-31,423,ok,month-end
+2021-04-30,424,ok,month-end
+2021-05-28,424,ok,month-end fallback (2021-05-31 had no data)
+2021-05-31,0,holiday,Memorial Day
+2021-06-30,425,ok,month-end
+2021-07-30,424,ok,month-end
+2021-08-31,427,ok,month-end
+2021-09-30,427,ok,month-end
+2021-10-29,428,ok,month-end
+2021-11-30,429,ok,month-end
+2021-12-31,428,ok,month-end
+2022-01-31,427,ok,month-end
+2022-02-28,430,ok,month-end
+2022-03-31,430,ok,month-end
+2022-04-29,430,ok,month-end
+2022-05-31,432,ok,month-end
+2022-06-30,431,ok,month-end
+2022-07-29,431,ok,month-end
+2022-08-31,432,ok,month-end
+2022-09-30,432,ok,month-end
+2022-10-31,433,ok,month-end
+2022-11-30,436,ok,month-end
+2022-12-30,437,ok,month-end
+2023-01-31,438,ok,month-end
+2023-02-28,440,ok,month-end
+2023-03-13,439,ok,anchor test date
+2023-03-31,441,ok,month-end
+2023-04-28,440,ok,month-end
+2023-05-31,442,ok,month-end
+2023-06-30,441,ok,month-end
+2023-07-31,441,ok,month-end
+2023-08-31,442,ok,month-end
+2023-09-29,442,ok,month-end
+2023-10-31,443,ok,month-end
+2023-11-30,446,ok,month-end
+2023-12-29,446,ok,month-end
+2024-01-31,446,ok,month-end
+2024-02-29,449,ok,month-end
+2024-03-29,449,ok,month-end
+2024-04-30,450,ok,month-end
+2024-05-31,452,ok,month-end
+2024-06-28,452,ok,month-end
+2024-07-31,452,ok,month-end
+2024-08-30,453,ok,month-end
+2024-09-30,454,ok,month-end
+2024-10-31,455,ok,month-end
+2024-11-29,455,ok,month-end
+2024-12-31,456,ok,month-end
+2025-01-31,455,ok,month-end
+2025-02-28,456,ok,month-end
+2025-03-31,456,ok,month-end
+2025-04-09,455,ok,anchor test date
+2025-04-30,456,ok,month-end
+2025-05-30,456,ok,month-end
+2025-06-30,457,ok,month-end
+2025-07-31,457,ok,month-end
+2025-08-29,457,ok,month-end
+2025-09-30,458,ok,month-end
+2025-10-31,459,ok,month-end
+2025-11-28,460,ok,month-end
+2025-12-04,461,ok,daily Dec 2025 (separate download)
+2025-12-05,461,ok,daily Dec 2025 (separate download)
+2025-12-08,461,ok,daily Dec 2025 (separate download)
+2025-12-09,461,ok,daily Dec 2025 (separate download)
+2025-12-10,461,ok,daily Dec 2025 (separate download)
+2025-12-11,460,ok,daily Dec 2025 (separate download)
+2025-12-12,460,ok,daily Dec 2025 (separate download)
+2025-12-15,460,ok,daily Dec 2025 (separate download)
+2025-12-16,460,ok,daily Dec 2025 (separate download)
+2025-12-17,460,ok,daily Dec 2025 (separate download)
+2025-12-18,460,ok,daily Dec 2025 (separate download)
+2025-12-19,460,ok,daily Dec 2025 (separate download)
+2025-12-22,460,ok,daily Dec 2025 (separate download)
+2025-12-23,460,ok,daily Dec 2025 (separate download)
+2025-12-24,460,ok,daily Dec 2025 (separate download)
+2025-12-25,0,holiday,Christmas
+2025-12-26,461,ok,daily Dec 2025 (separate download)
+2025-12-29,461,ok,daily Dec 2025 (separate download)
+2025-12-30,461,ok,daily Dec 2025 (separate download)
+2025-12-31,461,ok,daily Dec 2025 (separate download)
+2025-12-31,461,ok,month-end
+2026-01-30,460,ok,month-end
+2026-02-27,460,ok,month-end
+2026-03-31,461,ok,month-end
+2026-04-30,460,ok,month-end
+2026-05-29,461,ok,month-end
+2026-06-30,462,ok,month-end
+2026-07-31,462,ok,month-end
+2026-08-31,463,ok,month-end
+2026-09-30,463,ok,month-end
+2026-10-30,464,ok,month-end
+2026-11-30,465,ok,month-end

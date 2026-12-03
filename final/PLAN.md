@@ -11,7 +11,7 @@ changes a contract, update this file in the same commit.
 |---|---|
 | Agent target | Poppy (Personal Agent Protocol 1.0) service: MCP server plus `/.well-known/poppy.json`, on Cloudflare Workers, same account as assignment 5 |
 | FedInvest download | Monthly (changed 2026-12-02 from daily, which was too slow): one file per calendar month back to the earliest date offered, years ≤ 2025 first, plus the 62 daily Aug–Nov 2026 files from assignment 5. Driven by the Claude desktop app (T4) |
-| Price convention | Mid of FedInvest buy/sell when both are > 0, else end-of-day. Record which per bond |
+| Price convention | Mid of FedInvest buy/sell when both are > 0. Notes and bonds with no mid are dropped (`require_mid=True`, default since T3); bills fall back to end-of-day. Record which per bond |
 | Rebalance | Backtest on the authors' daily series (T8/T9): weekly, with the signal at Wednesday's close and the trade at the next trading day's close. Live portfolio (T11): monthly, because our own series is monthly. The signal is on the last available FedInvest date of each month and the trade is at the next trading day's close. z uses a 36-month window on monthly samples, with T8's frozen k = 2.0 and no re-tuning. T9 also evaluates this monthly variant. Shared logic: `strategy.build_monthly`. |
 | Live portfolio | Starts 2026-01-02 with $1,000,000 |
 | Verification bar | Correlation of levels > 0.8 with the authors' series on overlapping dates, and spikes on the same days |

@@ -326,7 +326,7 @@ class RequireMid(unittest.TestCase):
                     buy = "0" if cusip in no_mid or cusip == "B00000001" else p
                     f.write(f"{cusip},{kind},{cpn},{mat.strftime('%m/%d/%Y')},,"
                             f"{buy},{p},{p}\n")
-            base = N.compute_noise(path, PRICE_DATE, reference_dir=None)
+            base = N.compute_noise(path, PRICE_DATE, reference_dir=None, require_mid=False)
             res = N.compute_noise(path, PRICE_DATE, reference_dir=None, require_mid=True)
         cusips = {b["cusip"] for b in res["bonds"]}
         self.assertFalse(no_mid & cusips)

@@ -671,7 +671,7 @@ def compute_noise(prices_csv, price_date, reference_dir=DEFAULT_REFERENCE,
                   fit_max: float = FIT_MAX, weighting: str = "duration",
                   model: str = "nss", noise_min: float = NOISE_MIN,
                   noise_max: float = NOISE_MAX, exclude_on_the_run: bool = False,
-                  require_mid: bool = False) -> dict:
+                  require_mid: bool = True) -> dict:
     """Noise (bp) for one FedInvest price file. See the module docstring and final/PLAN.md.
 
     prices_csv: FedInvest securityprice CSV (8 columns, headerless).
@@ -699,7 +699,10 @@ def compute_noise(prices_csv, price_date, reference_dir=DEFAULT_REFERENCE,
         terms, see on_the_run_cusips) from the noise set. They stay in the fit set.
     require_mid: drop notes and bonds without a real buy/sell mid (both > 0) from the
         universe, instead of pricing them at end-of-day (quoted in 1/32nds). Bills keep
-        the end-of-day fallback. Only meaningful with price_field="mid".
+        the end-of-day fallback. Only meaningful with price_field="mid". Default True
+        since T3 (CRSP, the paper's source, has a bid/ask mid for every issue; without
+        this, end-of-day-priced short notes broke the fit on 2026-10-13/14). Pass False
+        for T2's original behaviour.
     """
     if isinstance(price_date, str):
         price_date = date.fromisoformat(price_date)

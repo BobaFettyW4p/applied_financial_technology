@@ -46,7 +46,7 @@ returns in decimals.
 | File | Writer | Readers | Schema |
 |---|---|---|---|
 | `final/data/processed/noise_authors.csv` | T1 | T6, T8 | `date,noise_bp` |
-| `final/noise/noise.py` → `compute_noise(prices_csv, price_date, reference_dir, price_field="mid")` | T2 | T3, T5, T11 | returns dict `date, noise_bp, n_fit, n_noise, n_filtered, params{b0,b1,b2,b3,tau1,tau2}, price_field, bonds[]` |
+| `final/noise/noise.py` → `compute_noise(prices_csv, price_date, reference_dir, price_field="mid", *, <T3 method options>)` | T2, T3 | T5, T11 | returns dict `date, noise_bp, n_fit, n_noise, n_filtered, params{b0,b1,b2,b3,tau1,tau2}, price_field, bonds[]` |
 | `final/data/processed/noise_day_YYYY-MM-DD.json` (T2); T5 writes them to `final/data/processed/noise_days/` with an extra `build` key | T2, T5 | T3, T13 | the dict above; each bond has `cusip, type, maturity, years, price_used, market_ytm, model_ytm, error_bp, in_fit, in_noise, filtered` |
 | `final/data/raw/fedinvest/securityprice_YYYY-MM-DD.csv` + `manifest.csv` | T4 | T5 | the FedInvest CSV as downloaded; manifest `date,rows,status,note` |
 | `final/data/processed/noise_fedinvest.csv` | T5 | T6, T8, T11 | `date,noise_bp,n_fit,n_noise,n_filtered,b0,b1,b2,b3,tau1,tau2,price_field` |
@@ -71,6 +71,12 @@ returns in decimals.
   "signal_history": [{"date": "2026-01-02", "noise_bp": 1.95, "z": -0.06}]
 }
 ```
+
+T3 added keyword-only method options to `compute_noise` (defaults = the spec above; see
+`final/reports/t3_sensitivity.md`): `require_mid`, `filter_sd`, `refit_after_filter`
+(`False`/`True`/`"iterate"`), `include_bills`, `fit_min`, `fit_max`, `weighting`, `model`,
+`noise_min`, `noise_max`, `exclude_on_the_run`. The result dict also gains `options`,
+`n_refits` and `n_dropped_no_mid`.
 
 `signal_history` (added by T10, optional) is the daily signal since inception, in date order.
 The agent's `get_signal(date)` and `decide_allocation(date)` need it for past dates; without it

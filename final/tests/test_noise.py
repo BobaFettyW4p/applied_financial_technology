@@ -67,11 +67,11 @@ def _write_csv(rows, path):
             f.write(f"{cusip},{kind},{cpn},{mat.strftime('%m/%d/%Y')},,{p},{p},{p}\n")
 
 
-def _run(rows):
+def _run(rows, reference_dir=None, **kwargs):
     with tempfile.TemporaryDirectory() as d:
         path = Path(d) / "securityprice.csv"
         _write_csv(rows, path)
-        return N.compute_noise(path, PRICE_DATE, reference_dir=None)
+        return N.compute_noise(path, PRICE_DATE, reference_dir=reference_dir, **kwargs)
 
 
 def _noise_cusips():
@@ -191,6 +191,185 @@ class Conventions(unittest.TestCase):
     def test_mid_falls_back_to_end_of_day(self):
         self.assertEqual(N.pick_price(99.0, 99.5, 98.0, "mid"), (99.25, "mid"))
         self.assertEqual(N.pick_price(0.0, 99.5, 98.0, "mid"), (98.0, "end_of_day"))
+
+
+# --- T3 method options ---------------------------------------------------------
+
+def _shocks(seed, sd=3.0, outlier=None):
+    rng = np.random.default_rng(seed)
+    cusips = _noise_cusips()
+    shocks = dict(zip(cusips, rng.normal(0, sd, len(cusips))))
+    if outlier is not None:
+        shocks[cusips[len(cusips) // 2]] = outlier
+    return shocks
+
+
+class Options(unittest.TestCase):
+    """Each option on the synthetic universe: exact prices give zero noise, and the
+    sets / filters do what they say."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.exact = _clean_prices(TRUE)
+        cls.shocks = _shocks(2013)
+        cls.noisy = _clean_prices(TRUE, cls.shocks)
+        cls.planted = float(np.sqrt(np.mean(np.square(list(cls.shocks.values())))))
+
+    def test_defaults_unchanged(self):
+        a = _run(self.noisy)
+        b = _run(self.noisy, filter_sd=4.0, refit_after_filter=False, include_bills=True,
+                 fit_max=10.0, weighting="duration", model="nss", noise_min=1.0,
+                 noise_max=10.0, exclude_on_the_run=False)
+        self.assertEqual(a["noise_bp"], b["noise_bp"])
+        self.assertEqual(a["params"], b["params"])
+
+    def test_weightings_and_fit_sets_exact(self):
+        for kw in ({"weighting": "none"}, {"weighting": "yield"}, {"include_bills": False},
+                   {"fit_max": 30.0}):
+            with self.subTest(**kw):
+                res = _run(self.exact, **kw)
+                self.assertLess(res["noise_bp"], 0.01)
+
+    def test_weightings_recover_planted_noise(self):
+        for w in ("none", "yield"):
+            with self.subTest(weighting=w):
+                res = _run(self.noisy, weighting=w)
+                self.assertAlmostEqual(res["noise_bp"], self.planted, delta=0.15 * self.planted)
+
+    def test_fit_set_options(self):
+        bonds = _run(self.exact, include_bills=False, fit_max=30.0)["bonds"]
+        fit = [b for b in bonds if b["in_fit"]]
+        self.assertFalse(any(b["type"] == "Bill" for b in fit))
+        self.assertGreater(max(b["years"] for b in fit), 25)
+
+    def test_nelson_siegel(self):
+        ns_true = (0.042, -0.008, 0.012, 0.0, 1.2, 1.2)
+        res = _run(_clean_prices(ns_true), model="ns")
+        self.assertLess(res["noise_bp"], 0.01)
+        self.assertEqual(res["params"]["b3"], 0.0)
+        # On a true Svensson curve NS can't fit, so the noise is not zero.
+        self.assertGreater(_run(self.exact, model="ns")["noise_bp"], 0.1)
+
+    def test_noise_set_range(self):
+        res = _run(self.exact, noise_min=2.0)
+        noise = [b for b in res["bonds"] if b["in_noise"]]
+        self.assertTrue(all(2.0 <= b["years"] <= 10 for b in noise))
+        self.assertEqual(res["n_noise"], len(noise))
+        self.assertLess(res["n_noise"], len(_noise_cusips()))
+
+    def test_bad_options_raise(self):
+        with self.assertRaises(ValueError):
+            _run(self.exact, weighting="cubic")
+        with self.assertRaises(ValueError):
+            _run(self.exact, model="spline")
+
+
+class FilterOptions(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.shocks = _shocks(99, outlier=50.0)
+        cls.target = _noise_cusips()[len(_noise_cusips()) // 2]
+        cls.rows = _clean_prices(TRUE, cls.shocks)
+        others = [v for k, v in cls.shocks.items() if k != cls.target]
+        cls.planted = float(np.sqrt(np.mean(np.square(others))))
+        cls.default = _run(cls.rows)
+
+    def test_no_filter_keeps_outlier(self):
+        res = _run(self.rows, filter_sd=None)
+        self.assertEqual(res["n_filtered"], 0)
+        self.assertGreater(res["noise_bp"], self.default["noise_bp"] + 1.0)
+
+    def test_cutoffs(self):
+        loose = _run(self.rows, filter_sd=20.0)
+        self.assertEqual(loose["n_filtered"], 0)
+        tight = _run(self.rows, filter_sd=1.0)  # sd is inflated by the outlier
+        self.assertGreater(tight["n_filtered"], self.default["n_filtered"])
+        self.assertLess(tight["noise_bp"], self.default["noise_bp"])
+
+    def test_refit_after_filter(self):
+        res = _run(self.rows, refit_after_filter=True)
+        self.assertEqual(res["n_refits"], 1)
+        b = {x["cusip"]: x for x in res["bonds"]}
+        self.assertTrue(b[self.target]["filtered"])
+        self.assertFalse(b[self.target]["in_fit"])
+        self.assertEqual(res["n_filtered"], 1)
+        # Without the outlier pulling the curve the others fit better.
+        self.assertLessEqual(res["noise_bp"], self.default["noise_bp"])
+        self.assertAlmostEqual(res["noise_bp"], self.planted, delta=0.15 * self.planted)
+
+    def test_refit_iterate(self):
+        res = _run(self.rows, refit_after_filter="iterate")
+        self.assertGreaterEqual(res["n_refits"], 1)
+        flagged = {x["cusip"] for x in res["bonds"] if x["filtered"]}
+        self.assertIn(self.target, flagged)
+        self.assertTrue(all(not x["in_fit"] for x in res["bonds"] if x["filtered"]))
+        with self.assertRaises(ValueError):
+            _run(self.rows, refit_after_filter="twice")
+
+    def test_refit_is_noop_without_outliers(self):
+        rows = _clean_prices(TRUE, _shocks(2013))
+        a, b = _run(rows), _run(rows, refit_after_filter=True)
+        self.assertEqual(a["n_filtered"], 0)
+        self.assertEqual(b["n_refits"], 0)
+        self.assertEqual(a["noise_bp"], b["noise_bp"])
+
+
+class RequireMid(unittest.TestCase):
+    def test_drops_coupon_issues_without_mid(self):
+        rows = _clean_prices(TRUE)
+        no_mid = {"N00000003", "N00000030"}  # a short note (fit only) and a noise-set note
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "securityprice.csv"
+            with open(path, "w") as f:
+                for cusip, kind, cpn, mat, clean in rows:
+                    p = f"{clean:.12f}"
+                    buy = "0" if cusip in no_mid or cusip == "B00000001" else p
+                    f.write(f"{cusip},{kind},{cpn},{mat.strftime('%m/%d/%Y')},,"
+                            f"{buy},{p},{p}\n")
+            base = N.compute_noise(path, PRICE_DATE, reference_dir=None)
+            res = N.compute_noise(path, PRICE_DATE, reference_dir=None, require_mid=True)
+        cusips = {b["cusip"] for b in res["bonds"]}
+        self.assertFalse(no_mid & cusips)
+        self.assertIn("B00000001", cusips)  # bills keep the end-of-day fallback
+        self.assertEqual(res["n_dropped_no_mid"], 2)
+        self.assertEqual(base["n_dropped_no_mid"], 0)
+        self.assertEqual(res["n_noise"], base["n_noise"] - 1)
+        self.assertEqual(res["n_fit"], base["n_fit"] - 2)
+        self.assertTrue(res["options"]["require_mid"])
+
+
+class OnTheRun(unittest.TestCase):
+    def _reference(self, d):
+        def auction(cusip, term, issue, reopening="No", kind="Note"):
+            return {"cusip": cusip, "security_type": kind, "security_term": term,
+                    "issue_date": issue, "reopening": reopening, "dated_date": issue,
+                    "original_dated_date": "null", "first_int_payment_date": "null"}
+        auctions = [
+            auction("N00000024", "2-Year", "2026-10-31"),
+            auction("N00000023", "2-Year", "2026-09-30"),
+            auction("X00000025", "2-Year", "2026-11-30"),          # after settlement
+            auction("N00000060", "5-Year", "2026-10-31"),
+            auction("N00000059", "4-Year 11-Month", "2026-11-05", reopening="Yes"),
+        ]
+        (Path(d) / "auctions.json").write_text(__import__("json").dumps(auctions))
+
+    def test_on_the_run_cusips(self):
+        with tempfile.TemporaryDirectory() as d:
+            self._reference(d)
+            self.assertEqual(N.on_the_run_cusips(d, SETTLE), {"N00000024", "N00000060"})
+        self.assertEqual(N.on_the_run_cusips(None, SETTLE), set())
+
+    def test_exclude_on_the_run(self):
+        rows = _clean_prices(TRUE)
+        with tempfile.TemporaryDirectory() as d:
+            self._reference(d)
+            res = _run(rows, reference_dir=d, exclude_on_the_run=True)
+        b = {x["cusip"]: x for x in res["bonds"]}
+        self.assertFalse(b["N00000024"]["in_noise"])
+        self.assertFalse(b["N00000060"]["in_noise"])
+        self.assertTrue(b["N00000024"]["in_fit"])
+        self.assertEqual(res["n_noise"], len(_noise_cusips()) - 2)
+        self.assertEqual(res["excluded_cusips"], ["N00000024", "N00000060"])
 
 
 if __name__ == "__main__":

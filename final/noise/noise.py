@@ -56,8 +56,10 @@ FILTER_SD = 4.0
 # Starting values for (tau1, tau2), in years. Every pair with tau1 < tau2 is tried.
 TAU_GRID = (0.25, 0.5, 1.0, 2.0, 3.5, 5.0, 8.0, 12.0, 20.0)
 TAU_BOUNDS = (1 / 52, 30.0)
+B23_BOUND = 1.0  # |b2|, |b3| <= this (decimal rates)
 EPS = 1e-8
 GRID_MAX_NFEV = 150  # per start; the best start is then polished
+MAX_REFITS = 10  # cap for refit_after_filter="iterate"
 
 
 # --- Calendar -------------------------------------------------------------------
@@ -336,7 +338,25 @@ class _Flows:
         self.t = np.concatenate([s.times for s in secs])
         self.a = np.concatenate([s.amounts for s in secs])
         self.idx = np.concatenate([np.full(len(s.times), i) for i, s in enumerate(secs)])
+        self.p = np.concatenate([s.periods for s in secs])
         self.n = len(secs)
+
+    def yields(self, prices, y0):
+        """Vectorized Newton solve of the semiannual YTM for each security's dirty price
+        (same formula as ytm()). Returns (y, dP/dy at y)."""
+        y = np.array(y0, dtype=float)
+        for _ in range(100):
+            disc = self.a * (1 + y[self.idx] / 2) ** (-self.p)
+            f = np.bincount(self.idx, weights=disc, minlength=self.n) - prices
+            df = np.bincount(self.idx, weights=-disc * self.p / (2 + y[self.idx]),
+                             minlength=self.n)
+            step = f / df
+            y -= step
+            if np.max(np.abs(step)) < 1e-15:
+                break
+        disc = self.a * (1 + y[self.idx] / 2) ** (-self.p)
+        df = np.bincount(self.idx, weights=-disc * self.p / (2 + y[self.idx]), minlength=self.n)
+        return y, df
 
     def prices(self, params):
         z = nss_zero(self.t, *params)
@@ -371,37 +391,99 @@ def _to_params(x):
     return (b0, s - b0, b2, b3, tau1, tau2)
 
 
-def fit_nss(secs, dirty, duration, tau_grid=TAU_GRID):
-    """Minimize sum(((P_model - P) / D)^2). Returns (params, sse, n_starts)."""
+WEIGHTINGS = ("duration", "none", "yield")
+MODELS = ("nss", "ns")
+
+
+def fit_nss(secs, dirty, duration, tau_grid=TAU_GRID, weighting="duration", model="nss",
+            market_yield=None):
+    """Fit the forward-curve model. Returns (params, sse, n_starts).
+
+    weighting: "duration" (spec) minimizes sum(((P_model - P) / D)^2);
+        "none" minimizes sum((P_model - P)^2) (unweighted price errors);
+        "yield" minimizes sum((y_model - y)^2), with y_model the YTM of the model price.
+    model: "nss" (Svensson, spec) or "ns" (Nelson-Siegel: b3 = 0, tau2 not used and
+        reported equal to tau1).
+    market_yield: market YTMs of secs (decimal), needed for weighting="yield"
+        (computed if omitted).
+    sse is in the units of the chosen objective.
+    """
+    if weighting not in WEIGHTINGS:
+        raise ValueError(f"weighting must be one of {WEIGHTINGS}")
+    if model not in MODELS:
+        raise ValueError(f"model must be one of {MODELS}")
     flows = _Flows(secs)
-    dirty, duration = np.asarray(dirty), np.asarray(duration)
+    dirty, duration = np.asarray(dirty, dtype=float), np.asarray(duration, dtype=float)
+    if weighting == "yield" and market_yield is None:
+        market_yield = [ytm(p, s.periods, s.amounts) for s, p in zip(secs, dirty)]
+    y_mkt = None if market_yield is None else np.asarray(market_yield, dtype=float)
+    # Free coordinates of x = (b0, b0 + b1, b2, b3, tau1, tau2); NS fixes b3 = 0 and
+    # ties tau2 to tau1 (irrelevant when b3 = 0).
+    free = slice(None) if model == "nss" else [0, 1, 2, 4]
 
-    def resid(x):
-        return (flows.prices(_to_params(x)) - dirty) / duration
+    def full(xf):
+        x = np.empty(6)
+        x[free] = xf
+        if model == "ns":
+            x[3], x[5] = 0.0, x[4]
+        return x
 
-    def jac(x):
-        return flows.jacobian(x) / duration[:, None]
+    if weighting == "duration":
+        def resid(xf):
+            return (flows.prices(_to_params(full(xf))) - dirty) / duration
+
+        def jac(xf):
+            return flows.jacobian(full(xf))[:, free] / duration[:, None]
+    elif weighting == "none":
+        def resid(xf):
+            return flows.prices(_to_params(full(xf))) - dirty
+
+        def jac(xf):
+            return flows.jacobian(full(xf))[:, free]
+    else:
+        cache = {}
+
+        def _model_yield(xf):
+            key = xf.tobytes()
+            if key not in cache:
+                cache.clear()
+                cache[key] = flows.yields(flows.prices(_to_params(full(xf))), y_mkt)
+            return cache[key]
+
+        def resid(xf):
+            return _model_yield(xf)[0] - y_mkt
+
+        def jac(xf):
+            _, dpdy = _model_yield(xf)
+            return flows.jacobian(full(xf))[:, free] / dpdy[:, None]
 
     # Starting betas: OLS of continuously compounded yields on NSS zero loadings.
     yld = np.array([_cc_yield(s, p) for s, p in zip(secs, dirty)])
     tm = np.array([s.years for s in secs])
     # Parameterization x = (b0, b0 + b1, b2, b3, tau1, tau2) turns the constraints into bounds.
-    lo = [EPS, EPS, -1.0, -1.0, TAU_BOUNDS[0], TAU_BOUNDS[0]]
-    hi = [1.0, 1.0, 1.0, 1.0, TAU_BOUNDS[1], TAU_BOUNDS[1]]
+    lo = np.array([EPS, EPS, -B23_BOUND, -B23_BOUND, TAU_BOUNDS[0], TAU_BOUNDS[0]])
+    hi = np.array([1.0, 1.0, B23_BOUND, B23_BOUND, TAU_BOUNDS[1], TAU_BOUNDS[1]])
+
     def solve(x0, max_nfev):
-        return least_squares(resid, x0, jac=jac, bounds=(lo, hi), method="trf",
+        return least_squares(resid, x0, jac=jac, bounds=(lo[free], hi[free]), method="trf",
                              x_scale="jac", ftol=1e-14, xtol=1e-14, gtol=1e-14,
                              max_nfev=max_nfev)
 
     best = (math.inf, None)
-    starts = [(t1, t2) for t1 in tau_grid for t2 in tau_grid if t1 < t2]
+    if model == "nss":
+        starts = [(t1, t2) for t1 in tau_grid for t2 in tau_grid if t1 < t2]
+    else:
+        starts = [(t1, t1) for t1 in tau_grid]
     for tau1, tau2 in starts:
         x1, x2 = tm / tau1, tm / tau2
         p1, p2 = _phi(x1), _phi(x2)
-        X = np.column_stack([np.ones_like(tm), p1, p1 - np.exp(-x1), p2 - np.exp(-x2)])
-        beta = np.linalg.lstsq(X, yld, rcond=None)[0]
-        x0 = np.array([beta[0], beta[0] + beta[1], beta[2], beta[3], tau1, tau2])
-        x0 = np.clip(x0, np.array(lo) + 1e-6, np.array(hi) - 1e-6)
+        cols = [np.ones_like(tm), p1, p1 - np.exp(-x1)]
+        if model == "nss":
+            cols.append(p2 - np.exp(-x2))
+        beta = np.linalg.lstsq(np.column_stack(cols), yld, rcond=None)[0]
+        b3 = beta[3] if model == "nss" else 0.0
+        x0 = np.array([beta[0], beta[0] + beta[1], beta[2], b3, tau1, tau2])[free]
+        x0 = np.clip(x0, lo[free] + 1e-6, hi[free] - 1e-6)
         sol = solve(x0, GRID_MAX_NFEV)
         sse = float(np.sum(sol.fun ** 2))
         if sse < best[0] - 1e-18:
@@ -409,7 +491,7 @@ def fit_nss(secs, dirty, duration, tau_grid=TAU_GRID):
     # Polish the best start to full convergence (starts drifting to tau1 ~ tau2,
     # where b2 and b3 are collinear, crawl; capping them on the grid saves ~10x time).
     sol = solve(best[1], 5000)
-    sse, x = float(np.sum(sol.fun ** 2)), sol.x
+    sse, x = float(np.sum(sol.fun ** 2)), full(sol.x)
     return tuple(float(v) for v in _to_params(x)), sse, len(starts)
 
 
@@ -418,26 +500,125 @@ def _cc_yield(sec, dirty):
     return 2 * math.log1p(y / 2)
 
 
+# --- On-the-run issues ---------------------------------------------------------
+
+ON_THE_RUN_TERMS = ("2-Year", "3-Year", "5-Year", "7-Year", "10-Year", "20-Year", "30-Year")
+
+
+def on_the_run_cusips(reference_dir, settle: date) -> set[str]:
+    """CUSIPs of the most recently issued note/bond of each original term (2, 3, 5, 7, 10,
+    20, 30 years), issued on or before settlement, from the original (non-reopening)
+    auctions in the reference terms. Reopenings keep the CUSIP, so they need no handling."""
+    if reference_dir is None:
+        return set()
+    dirs = [reference_dir] if isinstance(reference_dir, (str, Path)) else list(reference_dir)
+    latest: dict[str, tuple[date, str]] = {}
+
+    def consider(cusip, term, reopening, issue, kind):
+        if reopening != "No" or term not in ON_THE_RUN_TERMS or kind not in ("Note", "Bond"):
+            return
+        issue = _d(issue)
+        if issue is None or issue > settle:
+            return
+        if term not in latest or issue > latest[term][0]:
+            latest[term] = (issue, cusip)
+
+    for d in map(Path, dirs):
+        p = d / "auctions.json"
+        if p.exists():
+            for r in json.loads(p.read_text()):
+                consider(r["cusip"], r.get("security_term"), r.get("reopening"),
+                         r.get("issue_date"), r.get("security_type"))
+        p = d / "additional_terms.json"
+        if p.exists():
+            for cusip, items in json.loads(p.read_text()).items():
+                for r in items:
+                    consider(cusip, r.get("originalSecurityTerm") or r.get("securityTerm"),
+                             r.get("reopening"), r.get("issueDate"), r.get("securityType"))
+    return {c for _, c in latest.values()}
+
+
 # --- Noise -------------------------------------------------------------------
 
+def _model_errors(rows, params):
+    """Model dirty price, model yield and yield error (bp) for each (sec, y, dur) row."""
+    out = []
+    for s, y, _ in rows:
+        disc = np.exp(-nss_zero(s.times, *params) * s.times)
+        model_dirty = float(np.sum(s.amounts * disc))
+        y_model = ytm(model_dirty, s.periods, s.amounts)
+        out.append((model_dirty, y_model, (y - y_model) * 1e4))
+    return out
+
+
 def compute_noise_from_securities(secs, price_date: date, settle: date,
-                                  price_field: str = "mid") -> dict:
-    """Core engine on already-built securities (used by compute_noise and the tests)."""
+                                  price_field: str = "mid", *,
+                                  filter_sd: float | None = FILTER_SD,
+                                  refit_after_filter: bool = False,
+                                  include_bills: bool = True,
+                                  fit_min: float = FIT_MIN, fit_max: float = FIT_MAX,
+                                  weighting: str = "duration", model: str = "nss",
+                                  noise_min: float = NOISE_MIN, noise_max: float = NOISE_MAX,
+                                  exclude_cusips=()) -> dict:
+    """Core engine on already-built securities (used by compute_noise and the tests).
+    See compute_noise for the keyword options; the defaults are the PLAN.md spec."""
+    exclude_cusips = set(exclude_cusips or ())
     rows = []
     for s in secs:
         y = ytm(s.dirty, s.periods, s.amounts)
         if y < 0:
             continue  # spec: exclude negative yields
         rows.append((s, y, macaulay_duration(y, s.periods, s.amounts)))
-    fit = [r for r in rows if FIT_MIN <= r[0].years <= FIT_MAX]
-    params, sse, n_starts = fit_nss([r[0] for r in fit], [r[0].dirty for r in fit],
-                                    [r[2] for r in fit])
+
+    def in_fit(s):
+        return fit_min <= s.years <= fit_max and (include_bills or s.type != "Bill")
+
+    def in_noise(s):
+        return (s.type != "Bill" and noise_min <= s.years <= noise_max
+                and s.cusip not in exclude_cusips)
+
+    def fit(subset):
+        return fit_nss([r[0] for r in subset], [r[0].dirty for r in subset],
+                       [r[2] for r in subset], weighting=weighting, model=model,
+                       market_yield=[r[1] for r in subset])
+
+    fit_rows = [r for r in rows if in_fit(r[0])]
+    n_fit = len(fit_rows)
+    params, sse, n_starts = fit(fit_rows)
+    model_out = _model_errors(rows, params)
+
+    noise_idx = [i for i, r in enumerate(rows) if in_noise(r[0])]
+    errs = np.array([model_out[i][2] for i in noise_idx])
+    sd = float(np.std(errs, ddof=1)) if len(errs) > 1 else 0.0
+    use_filter = filter_sd is not None and filter_sd > 0 and sd > 0
+    filtered = {i for i, e in zip(noise_idx, errs) if use_filter and abs(e) > filter_sd * sd}
+
+    if refit_after_filter not in (False, True, "iterate"):
+        raise ValueError("refit_after_filter must be False, True or 'iterate'")
+    refit_ids: set[int] | None = None
+    n_refits = 0
+    new = set(filtered)
+    while refit_after_filter and new and n_refits < MAX_REFITS:
+        # Drop the outliers from the fit set, refit, and recompute every error. With
+        # True the filter is not applied again; with "iterate" it is re-applied (sd of
+        # the remaining noise-set errors) and the curve refit until nothing new is cut.
+        dropped = {id(rows[i][0]) for i in filtered}
+        fit_rows = [r for r in fit_rows if id(r[0]) not in dropped]
+        refit_ids = {id(r[0]) for r in fit_rows}
+        params, sse, n_starts2 = fit(fit_rows)
+        n_starts += n_starts2
+        n_refits += 1
+        model_out = _model_errors(rows, params)
+        if refit_after_filter != "iterate":
+            break
+        rest = [i for i in noise_idx if i not in filtered]
+        e = np.array([model_out[i][2] for i in rest])
+        sd = float(np.std(e, ddof=1)) if len(e) > 1 else 0.0
+        new = {i for i, v in zip(rest, e) if sd > 0 and abs(v) > filter_sd * sd}
+        filtered |= new
 
     bonds = []
-    for s, y, dur in rows:
-        disc = np.exp(-nss_zero(s.times, *params) * s.times)
-        model_dirty = float(np.sum(s.amounts * disc))
-        y_model = ytm(model_dirty, s.periods, s.amounts)
+    for i, ((s, y, dur), (model_dirty, y_model, err)) in enumerate(zip(rows, model_out)):
         bonds.append({
             "cusip": s.cusip, "type": s.type, "coupon": round(s.coupon * 100, 6),
             "maturity": s.maturity.isoformat(), "years": round(s.years, 6),
@@ -445,47 +626,52 @@ def compute_noise_from_securities(secs, price_date: date, settle: date,
             "accrued": round(s.accrued, 8), "dirty_price": round(s.dirty, 8),
             "model_dirty_price": round(model_dirty, 8), "duration": round(dur, 6),
             "market_ytm": round(y * 100, 8), "model_ytm": round(y_model * 100, 8),
-            "error_bp": round((y - y_model) * 1e4, 6),
-            "in_fit": FIT_MIN <= s.years <= FIT_MAX,
-            "in_noise": s.type != "Bill" and NOISE_MIN <= s.years <= NOISE_MAX,
-            "filtered": False,
-            "_err": (y - y_model) * 1e4,
+            "error_bp": round(err, 6),
+            "in_fit": in_fit(s) if refit_ids is None else id(s) in refit_ids,
+            "in_noise": in_noise(s),
+            "filtered": i in filtered,
         })
-
-    noise_set = [b for b in bonds if b["in_noise"]]
-    errs = np.array([b["_err"] for b in noise_set])
-    sd = float(np.std(errs, ddof=1)) if len(errs) > 1 else 0.0
-    keep = []
-    for b, e in zip(noise_set, errs):
-        if sd > 0 and abs(e) > FILTER_SD * sd:
-            b["filtered"] = True
-        else:
-            keep.append(e)
+    keep = [model_out[i][2] for i in noise_idx if i not in filtered]
     noise_bp = float(np.sqrt(np.mean(np.square(keep)))) if keep else float("nan")
-    for b in bonds:
-        del b["_err"]
     bonds.sort(key=lambda b: (b["maturity"], b["cusip"]))
 
+    if weighting == "duration":
+        # (P_model - P) / D_mac ~ P/(1+y/2) * dy, so this is roughly the fit RMSE in bp.
+        fit_rmse = math.sqrt(sse / len(fit_rows)) * 1e4 / 100
+    elif weighting == "yield":
+        fit_rmse = math.sqrt(sse / len(fit_rows)) * 1e4
+    else:
+        fit_rmse = float("nan")
     b0, b1, b2, b3, tau1, tau2 = params
     return {
         "date": price_date.isoformat(),
         "settlement": settle.isoformat(),
         "noise_bp": round(noise_bp, 6),
-        "n_fit": len(fit),
-        "n_noise": len(noise_set),
-        "n_filtered": sum(b["filtered"] for b in noise_set),
+        "n_fit": n_fit,
+        "n_noise": len(noise_idx),
+        "n_filtered": len(filtered),
         "params": {"b0": b0, "b1": b1, "b2": b2, "b3": b3, "tau1": tau1, "tau2": tau2},
         "price_field": price_field,
-        # (P_model - P) / D_mac ~ P/(1+y/2) * dy, so this is roughly the fit RMSE in bp.
-        "fit_rmse_bp_approx": round(math.sqrt(sse / len(fit)) * 1e4 / 100, 6),
+        "fit_rmse_bp_approx": round(fit_rmse, 6),
         "error_sd_bp": round(sd, 6),
         "n_starts": n_starts,
+        "n_refits": n_refits,
+        "options": {"filter_sd": filter_sd, "refit_after_filter": refit_after_filter,
+                    "include_bills": include_bills, "fit_min": fit_min, "fit_max": fit_max,
+                    "weighting": weighting, "model": model, "noise_min": noise_min,
+                    "noise_max": noise_max},
         "bonds": bonds,
     }
 
 
 def compute_noise(prices_csv, price_date, reference_dir=DEFAULT_REFERENCE,
-                  price_field: str = "mid", settlement=None) -> dict:
+                  price_field: str = "mid", settlement=None, *,
+                  filter_sd: float | None = FILTER_SD, refit_after_filter: bool = False,
+                  include_bills: bool = True, fit_min: float = FIT_MIN,
+                  fit_max: float = FIT_MAX, weighting: str = "duration",
+                  model: str = "nss", noise_min: float = NOISE_MIN,
+                  noise_max: float = NOISE_MAX, exclude_on_the_run: bool = False,
+                  require_mid: bool = False) -> dict:
     """Noise (bp) for one FedInvest price file. See the module docstring and final/PLAN.md.
 
     prices_csv: FedInvest securityprice CSV (8 columns, headerless).
@@ -494,6 +680,26 @@ def compute_noise(prices_csv, price_date, reference_dir=DEFAULT_REFERENCE,
         (assignment 5 layout), used for dated dates of bonds in their first coupon
         period; None to generate every schedule from the maturity date alone.
     price_field: "mid" (buy/sell mid, else end-of-day), "buy", "sell" or "end_of_day".
+
+    Method options (keyword-only; the defaults are the spec, see
+    final/reports/t3_sensitivity.md for what each one does to the level):
+    filter_sd: outlier cut-off in cross-sectional sds of the noise-set errors; None or 0
+        turns the filter off.
+    refit_after_filter: if True, drop the filtered bonds from the fit set, refit the curve
+        and recompute the errors (the filter is not applied again). "iterate" re-applies
+        the filter to the remaining bonds after each refit and refits again until no new
+        bond is cut (at most MAX_REFITS refits).
+    include_bills: keep bills in the fit set.
+    fit_min, fit_max: fit-set maturity range, years.
+    weighting: "duration" (price errors / Macaulay duration, spec), "none" (raw price
+        errors) or "yield" (yield errors, fitted directly).
+    model: "nss" (Svensson, spec) or "ns" (Nelson-Siegel).
+    noise_min, noise_max: noise-set maturity range, years.
+    exclude_on_the_run: drop the on-the-run issue of each tenor (from the reference
+        terms, see on_the_run_cusips) from the noise set. They stay in the fit set.
+    require_mid: drop notes and bonds without a real buy/sell mid (both > 0) from the
+        universe, instead of pricing them at end-of-day (quoted in 1/32nds). Bills keep
+        the end-of-day fallback. Only meaningful with price_field="mid".
     """
     if isinstance(price_date, str):
         price_date = date.fromisoformat(price_date)
@@ -503,7 +709,22 @@ def compute_noise(prices_csv, price_date, reference_dir=DEFAULT_REFERENCE,
     terms = load_terms(reference_dir)
     secs = [s for r in read_fedinvest(prices_csv)
             if (s := build_security(r, settle, terms, price_field)) is not None]
-    out = compute_noise_from_securities(secs, price_date, settle, price_field)
+    n_no_mid = 0
+    if require_mid:
+        keep = [s for s in secs if s.type == "Bill" or s.price_source == "mid"]
+        n_no_mid = len(secs) - len(keep)
+        secs = keep
+    exclude = on_the_run_cusips(reference_dir, settle) if exclude_on_the_run else set()
+    out = compute_noise_from_securities(
+        secs, price_date, settle, price_field, filter_sd=filter_sd,
+        refit_after_filter=refit_after_filter, include_bills=include_bills, fit_min=fit_min,
+        fit_max=fit_max, weighting=weighting, model=model, noise_min=noise_min,
+        noise_max=noise_max, exclude_cusips=exclude)
+    out["options"]["exclude_on_the_run"] = exclude_on_the_run
+    out["options"]["require_mid"] = require_mid
+    out["n_dropped_no_mid"] = n_no_mid
+    if exclude_on_the_run:
+        out["excluded_cusips"] = sorted(exclude)
     out["source_file"] = str(prices_csv)
     return out
 

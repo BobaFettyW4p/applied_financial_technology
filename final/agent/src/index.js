@@ -5,8 +5,8 @@
 // headers are accepted and ignored, because no tool uses Session identity or state (spec 5.3, 7).
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { createMcpServer } from './mcp.js';
-import { validateState } from './portfolio.js';
-import { MCP_PATH, ORGANIZATION_NAME, STATE_KEY, buildPoppy, isLoopback } from './poppy.js';
+import { validateBacktest, validateState } from './portfolio.js';
+import { BACKTEST_KEY, MCP_PATH, ORGANIZATION_NAME, STATE_KEY, buildPoppy, isLoopback } from './poppy.js';
 
 // Parameter names that would carry a token or Session JWT. Spec 5.6: never accepted in a URL.
 const TOKEN_PARAMS = new Set(['access_token', 'token', 'id_token', 'refresh_token', 'poppy_session', 'poppy-session', 'session']);
@@ -21,7 +21,13 @@ function json(body, status = 200, headers = {}) {
 async function loadState(env) {
   const object = await env.NOISE_BUCKET.get(STATE_KEY);
   if (!object) throw new Error('state.json is missing from storage. Upload it with npm run data:local or data:remote.');
-  return validateState(await object.json());
+  const state = validateState(await object.json());
+  // The backtest history is optional. A missing or invalid file must never break the live tools.
+  try {
+    const bt = await env.NOISE_BUCKET.get(BACKTEST_KEY);
+    if (bt) state.backtest = validateBacktest(await bt.json());
+  } catch { /* serve live data only */ }
+  return state;
 }
 
 async function handleMcp(request, env) {

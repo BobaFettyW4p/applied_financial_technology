@@ -11,13 +11,13 @@ export const SERVER_INFO = { name: 'noise-portfolio', version: '1.0.0' };
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
-export const INSTRUCTIONS = `Read-only data about a live portfolio (started 2026-01-02 with $1,000,000) that switches between the US stock market and 3-month T-bills using a Treasury market "noise" illiquidity signal (Hu, Pan & Wang 2013). High noise means stressed, illiquid Treasury markets. Every answer states as_of (when the state was published) and data_date (the last market close it covers). None of these tools trade.`;
+export const INSTRUCTIONS = `Read-only data about a live portfolio (started 2026-01-02 with $1,000,000) that switches between the US stock market and 3-month T-bills using a Treasury market "noise" illiquidity signal (Hu, Pan & Wang 2013). High noise means stressed, illiquid Treasury markets. Every answer states as_of (when the state was published) and data_date (the last market close it covers). None of these tools trade. get_signal and get_history can also return a clearly labelled BACKTEST (simulated, not live) for 2006-2025 when asked about a date before the live start.`;
 
 export const TOOLS = [
   {
     name: 'get_signal',
     fn: getSignal,
-    description: 'Get the Treasury noise illiquidity signal: noise in basis points, its z-score, the threshold, and a one-line plain-English reading. Use this to answer "what is the signal / is the market stressed?". Omit date for the latest signal; give a date for the signal on or before that day.',
+    description: 'Get the Treasury noise illiquidity signal: noise in basis points, its z-score, the threshold, and a one-line plain-English reading. Use this to answer "what is the signal / is the market stressed?". Omit date for the latest signal; give a date for the signal on or before that day. Dates from 2006 to 2025 return a simulated BACKTEST signal and weight, labelled source: backtest.',
     inputSchema: { date: isoDate.optional().describe('Date to look up, YYYY-MM-DD. Omit for the latest.') },
   },
   {
@@ -43,7 +43,7 @@ export const TOOLS = [
     fn: getHistory,
     description: 'Get the raw daily values (portfolio, market and T-bill account in dollars) and the trades between two dates, inclusive. Use this when the user wants the time series, a chart, or the list of trades.',
     inputSchema: {
-      start: isoDate.optional().describe('First date, YYYY-MM-DD. Defaults to inception.'),
+      start: isoDate.optional().describe('First date, YYYY-MM-DD. Defaults to inception. A start before inception also returns the labelled BACKTEST series.'),
       end: isoDate.optional().describe('Last date, YYYY-MM-DD. Defaults to the latest data date.'),
     },
   },

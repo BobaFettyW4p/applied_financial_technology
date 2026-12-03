@@ -5,14 +5,15 @@ import worker from '../src/index.js';
 import { buildPoppy } from '../src/poppy.js';
 import { TOOLS } from '../src/mcp.js';
 import {
-  RULES, decideAllocation, getCurrentAllocation, getHistory, getReturnToDate, getSignal, validateState,
+  RULES, decideAllocation, getCurrentAllocation, getHistory, getReturnToDate, getSignal, validateBacktest, validateState,
 } from '../src/portfolio.js';
 import { isTradingDay, tradeDateForSignal } from '../src/calendar.js';
 
 const state = JSON.parse(readFileSync(new URL('../stub/state.json', import.meta.url)));
-const envWith = (doc = state) => ({ NOISE_BUCKET: { async get(key) {
-  assert.equal(key, 'state.json');
-  return doc === null ? null : { async json() { return structuredClone(doc); } };
+const envWith = (doc = state, backtest = null) => ({ NOISE_BUCKET: { async get(key) {
+  assert.ok(['state.json', 'backtest.json'].includes(key), `unexpected key ${key}`);
+  const d = key === 'state.json' ? doc : backtest;
+  return d === null ? null : { async json() { return structuredClone(d); } };
 } } });
 
 const MCP_HEADERS = {
@@ -340,4 +341,73 @@ test('real state.json (T11 daily_run) is valid and every tool answers on it', { 
   assert.ok(Math.abs(ret.portfolio.cumulative_return - real.performance.portfolio_return) < 1e-5);
   assert.ok(Math.abs(ret.market.cumulative_return - real.performance.market_return) < 1e-5);
   assert.equal(getHistory(real).nav_rows, real.nav.length);
+});
+
+
+// ---------- backtest history (backtest.json) ----------
+
+const backtest = {
+  note: 'BACKTEST, NOT LIVE (test fixture)',
+  rule: { name: 'binary', k: 2 },
+  start: '2019-12-31',
+  end: '2020-04-02',
+  capital: 1_000_000,
+  signals: [
+    { date: '2020-03-04', noise_bp: 2.17, z: 2.11, w_market: 1 },
+    { date: '2020-03-11', noise_bp: 3.41, z: 5.42, w_market: 0 },
+    { date: '2020-03-18', noise_bp: 4.43, z: 7.68, w_market: 0 },
+  ],
+  nav: [
+    { date: '2019-12-31', portfolio: 1e6, market: 1e6, rf: 1e6 },
+    { date: '2020-03-18', portfolio: 1.2e6, market: 0.9e6, rf: 1.003e6 },
+  ],
+  trades: [{ date: '2020-03-05', from_w: 1, to_w: 0, cost: 0 }],
+};
+
+test('backtest.json is validated', () => {
+  assert.doesNotThrow(() => validateBacktest(backtest));
+  assert.throws(() => validateBacktest({ ...backtest, signals: [] }), /backtest\.json is invalid/);
+  assert.throws(() => validateBacktest({ ...backtest, nav: [{ date: 'x', portfolio: 1, market: 1, rf: 1 }] }), /ISO dates/);
+});
+
+test('get_signal for a backtest date is labelled backtest and carries the simulated weight', () => {
+  const out = getSignal({ ...state, backtest }, { date: '2020-03-18' });
+  assert.equal(out.source, 'backtest');
+  assert.equal(out.signal_date, '2020-03-18');
+  assert.equal(out.noise_bp, 4.43);
+  assert.equal(out.above_threshold, true);
+  assert.equal(out.backtest_w_market, 0);
+  assert.match(out.note, /BACKTEST, not live/);
+  // between observations: the last one on or before the date
+  assert.equal(getSignal({ ...state, backtest }, { date: '2020-03-15' }).signal_date, '2020-03-11');
+  // live signals are unchanged and unlabelled
+  assert.equal(getSignal({ ...state, backtest }).source, undefined);
+  assert.throws(() => getSignal({ ...state, backtest }, { date: '2019-01-01' }), /No signal before 2020-03-04/);
+});
+
+test('without backtest.json, pre-live dates still error exactly as before', () => {
+  assert.throws(() => getSignal(state, { date: '2019-01-01' }), /No signal before/);
+});
+
+test('decide_allocation refuses backtest dates and points to get_signal', () => {
+  assert.throws(() => decideAllocation({ ...state, backtest }, { date: '2020-03-18' }), /backtest period.*get_signal/);
+});
+
+test('get_history before inception returns the labelled backtest series separately from live', () => {
+  const out = getHistory({ ...state, backtest }, { start: '2020-01-01', end: '2020-12-31' });
+  assert.equal(out.nav_rows, 0);
+  assert.equal(out.backtest_nav_rows, 1);
+  assert.equal(out.backtest_trades.length, 1);
+  assert.match(out.backtest_note, /BACKTEST, not live/);
+  // default range (from inception) has no backtest keys
+  assert.equal(getHistory({ ...state, backtest }).backtest_nav, undefined);
+});
+
+test('the Worker serves backtest data when backtest.json is in storage, and ignores a broken one', async () => {
+  const withBt = await call('get_signal', { date: '2020-03-18' }, { env: envWith(state, backtest) });
+  assert.equal(withBt.body.result.structuredContent.source, 'backtest');
+  const broken = await call('get_signal', { date: '2020-03-18' }, { env: envWith(state, { signals: 'nope' }) });
+  assert.equal(broken.body.result.isError, true); // no backtest: error, but live tools still work
+  const live = await call('get_signal', {}, { env: envWith(state, { signals: 'nope' }) });
+  assert.notEqual(live.body.result.isError, true);
 });

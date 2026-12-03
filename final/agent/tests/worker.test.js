@@ -155,7 +155,8 @@ test('get_history returns the nav and trades slice', () => {
 });
 
 test('every tool answer states as_of and data_date', () => {
-  for (const tool of TOOLS) {
+  const needsBacktestData = new Set(['what_if', 'get_backtest_stats']); // covered in tests/whatif.test.js
+  for (const tool of TOOLS.filter(t => !needsBacktestData.has(t.name))) {
     const out = tool.fn(state, {});
     assert.equal(out.as_of, state.as_of, tool.name);
     assert.equal(out.data_date, state.data_date, tool.name);
@@ -233,7 +234,8 @@ test('MCP initialize -> tools/list -> tools/call round trip', async () => {
   const list = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const tools = list.body.result.tools;
   assert.deepEqual(tools.map(t => t.name).sort(),
-    ['decide_allocation', 'get_current_allocation', 'get_history', 'get_return_to_date', 'get_signal']);
+    ['decide_allocation', 'explain_signal', 'get_backtest_stats', 'get_current_allocation', 'get_history',
+      'get_return_to_date', 'get_signal', 'what_if']);
   for (const t of tools) {
     assert.ok(t.description.length > 80, `${t.name} description`);
     assert.equal(t.annotations.readOnlyHint, true);

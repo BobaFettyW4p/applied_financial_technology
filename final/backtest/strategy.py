@@ -205,7 +205,7 @@ def weekly_signals(noise_obs: pd.Series, calendar: pd.DatetimeIndex, window_week
     w = s[s.index.isin(sd)]
     roll = w.rolling(window_weeks, min_periods=window_weeks)
     z = (w - roll.mean()) / roll.std(ddof=1)
-    return pd.DataFrame({"noise_bp": w, "z": z})
+    return pd.DataFrame({"noise_bp": w, "z": z, "mean_bp": roll.mean(), "sd_bp": roll.std(ddof=1)})
 
 
 def target_from_z(rule: str, params: dict, z: pd.Series) -> pd.Series:

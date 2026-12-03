@@ -68,7 +68,35 @@ def build_export() -> dict:
     }
 
 
+WHATIF_OUT = S.ROOT / "final/agent/whatif_data.json"
+
+
+def build_whatif_export() -> dict:
+    """Daily market / T-bill returns and the authors' noise (as-of aligned) for the Worker's what_if tool,
+    plus the T9b comparison table. Backtest data only; the Worker re-runs the weekly binary rule on it."""
+    rets = S.load_returns().loc[:END]
+    noise = S.load_noise().reindex(rets.index)  # raw observations only, as the weekly rule uses them
+    choice = json.loads((S.OUT_DIR / "train_choice.json").read_text())
+    cmp_path = S.ROOT / "final/backtest/window_comparison.json"
+    return {
+        "note": ("BACKTEST DATA for what_if: the authors' Hu-Pan-Wang noise series and market / T-bill returns. "
+                 "Not live results."),
+        "start": rets.index[0].strftime("%Y-%m-%d"), "end": rets.index[-1].strftime("%Y-%m-%d"),
+        "train": choice["train_period"], "test": [START, END],
+        "frozen": {"k": choice["chosen"]["binary"]["params"]["k"],
+                   "window_days": choice["chosen"]["binary"]["params"]["W"], "window_weeks": S.WEEKLY_WINDOW},
+        "dates": [d.strftime("%Y-%m-%d") for d in rets.index],
+        "rm": [round(float(x), 6) for x in rets["rm"]],
+        "rf": [round(float(x), 7) for x in rets["rf"]],
+        "noise": [None if pd.isna(x) else round(float(x), 4) for x in noise],
+        "window_comparison": json.loads(cmp_path.read_text()) if cmp_path.exists() else None,
+    }
+
+
 def main() -> None:
+    wi = build_whatif_export()
+    WHATIF_OUT.write_text(json.dumps(wi, separators=(",", ":")))
+    print(f"wrote {WHATIF_OUT} ({WHATIF_OUT.stat().st_size / 1e3:.0f} KB): {len(wi['dates'])} days")
     data = build_export()
     OUT.write_text(json.dumps(data, separators=(",", ":")))
     nav = data["nav"]

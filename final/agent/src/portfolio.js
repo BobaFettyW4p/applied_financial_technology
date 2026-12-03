@@ -70,7 +70,7 @@ const r4 = x => (x === null || !Number.isFinite(x) ? null : Math.round(x * 1e4) 
 const r6 = x => (x === null || !Number.isFinite(x) ? null : Math.round(x * 1e6) / 1e6);
 const pct = x => `${(x * 100).toFixed(2)}%`;
 
-function stamp(state) {
+export function stamp(state) {
   return { as_of: state.as_of, data_date: state.data_date };
 }
 
@@ -81,7 +81,7 @@ function checkDate(name, value) {
 }
 
 // The signal on `date` (the latest observation on or before it), or the current one.
-function signalOn(state, date) {
+export function signalOn(state, date) {
   const threshold = state.signal.threshold;
   // A monthly state's current signal is dated by its own `date` (the month's FedInvest file), which
   // can be before data_date; a weekly/daily state's current signal is dated data_date.
@@ -241,7 +241,7 @@ export function decideAllocation(state, { date } = {}) {
     trade_date_for_that_signal: tradeDay,
     ...(monthly ? { next_signal_note: 'Estimate: the monthly signal is the last FedInvest price date of the month, shown here as the month\'s last trading day.' } : {}),
     executes_trades: false,
-    note: 'This tool only reports what the frozen rule says. It does not trade; a separate daily job executes rebalances on the schedule above.',
+    note: 'This tool only reports what the rule says. It does not trade; a separate daily job executes rebalances on the schedule above.',
   };
 }
 

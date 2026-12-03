@@ -6,6 +6,7 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { createMcpServer } from './mcp.js';
 import { validateBacktest, validateState } from './portfolio.js';
+import { validateWhatIf, WHATIF_KEY } from './whatif.js';
 import { BACKTEST_KEY, MCP_PATH, ORGANIZATION_NAME, STATE_KEY, buildPoppy, isLoopback } from './poppy.js';
 
 // Parameter names that would carry a token or Session JWT. Spec 5.6: never accepted in a URL.
@@ -27,6 +28,10 @@ async function loadState(env) {
     const bt = await env.NOISE_BUCKET.get(BACKTEST_KEY);
     if (bt) state.backtest = validateBacktest(await bt.json());
   } catch { /* serve live data only */ }
+  try {
+    const wi = await env.NOISE_BUCKET.get(WHATIF_KEY);
+    if (wi) state.whatif = validateWhatIf(await wi.json());
+  } catch { /* what_if and get_backtest_stats then say the data is not loaded */ }
   return state;
 }
 

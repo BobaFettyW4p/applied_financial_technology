@@ -91,7 +91,7 @@
     "noise_bp": 0.9248,
     "z": -1.6733,
     "trade_date": "2026-09-01",
-    "source": "assignment_5/data/raw/history/securityprice_2026-08-31.csv"
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "month": "2026-09",
@@ -101,7 +101,7 @@
     "noise_bp": 1.0928,
     "z": -1.404,
     "trade_date": "2026-10-01",
-    "source": "assignment_5/data/raw/history/securityprice_2026-09-30.csv"
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "month": "2026-10",
@@ -111,7 +111,7 @@
     "noise_bp": 1.0196,
     "z": -1.4334,
     "trade_date": "2026-11-02",
-    "source": "assignment_5/data/raw/history/securityprice_2026-10-30.csv"
+    "source": "final/data/processed/noise_fedinvest.csv"
    },
    {
     "month": "2026-11",
@@ -132,14 +132,15 @@
   ],
   "daily_files_in_live_period": 62,
   "noise_sources": [
-   "assignment_5/data/raw/history/"
+   "assignment_5/data/raw/history/",
+   "final/data/processed/noise_fedinvest.csv"
   ],
   "splice": {
    "authors_through": "2025-12-31",
    "ours_from": "2026-01-02",
    "offset_bp": 0.0,
    "overlap_days": 0,
-   "note": "no FedInvest noise dated on or before the cutoff yet (noise_fedinvest.csv absent); no adjustment measured"
+   "note": "noise_fedinvest.csv has no dates in the authors' range"
   }
  },
  "nav": [
@@ -1546,7 +1547,7 @@
    "z": -1.6733,
    "w_target": 1.0,
    "trade_date": "2026-09-01",
-   "source": "assignment_5/data/raw/history/securityprice_2026-08-31.csv"
+   "source": "final/data/processed/noise_fedinvest.csv"
   },
   {
    "date": "2026-09-30",
@@ -1554,7 +1555,7 @@
    "z": -1.404,
    "w_target": 1.0,
    "trade_date": "2026-10-01",
-   "source": "assignment_5/data/raw/history/securityprice_2026-09-30.csv"
+   "source": "final/data/processed/noise_fedinvest.csv"
   },
   {
    "date": "2026-10-30",
@@ -1562,7 +1563,7 @@
    "z": -1.4334,
    "w_target": 1.0,
    "trade_date": "2026-11-02",
-   "source": "assignment_5/data/raw/history/securityprice_2026-10-30.csv"
+   "source": "final/data/processed/noise_fedinvest.csv"
   },
   {
    "date": "2026-11-20",
